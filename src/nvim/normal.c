@@ -98,13 +98,13 @@ typedef struct {
   bool ctrl_w;
   bool need_flushbuf;
   bool set_prevcount;
-  bool previous_got_int;             // `got_int` was true
-  bool cmdwin;                       // command-line window normal mode
-  bool noexmode;                     // true if the normal mode was pushed from
-                                     // ex mode (:global or :visual for example)
-  bool toplevel;                     // top-level normal mode
-  oparg_T oa;                        // operator arguments
-  cmdarg_T ca;                       // command arguments
+  bool previous_got_int;  // `got_int` was true
+  bool cmdwin;            // command-line window normal mode
+  bool noexmode;          // true if the normal mode was pushed from
+                          // ex mode (:global or :visual for example)
+  bool toplevel;          // top-level normal mode
+  oparg_T oa;             // operator arguments
+  cmdarg_T ca;            // command arguments
   int mapped_len;
   int old_mapped_len;
   int idx;
@@ -113,7 +113,7 @@ typedef struct {
   pos_T old_pos;
 } NormalState;
 
-static int VIsual_mode_orig = NUL;              // saved Visual mode
+static int VIsual_mode_orig = NUL;  // saved Visual mode
 
 #include "normal.c.generated.h"
 
@@ -137,17 +137,17 @@ static inline void normal_state_init(NormalState *s)
 typedef void (*nv_func_T)(cmdarg_T *cap);
 
 // Values for cmd_flags.
-#define NV_NCH      0x01          // may need to get a second char
-#define NV_NCH_NOP  (0x02|NV_NCH)  // get second char when no operator pending
-#define NV_NCH_ALW  (0x04|NV_NCH)  // always get a second char
-#define NV_LANG     0x08        // second char needs language adjustment
+#define NV_NCH     0x01             // may need to get a second char
+#define NV_NCH_NOP (0x02 | NV_NCH)  // get second char when no operator pending
+#define NV_NCH_ALW (0x04 | NV_NCH)  // always get a second char
+#define NV_LANG    0x08             // second char needs language adjustment
 
-#define NV_SS       0x10        // may start selection
-#define NV_SSS      0x20        // may start selection with shift modifier
-#define NV_STS      0x40        // may stop selection without shift modif.
-#define NV_RL       0x80        // 'rightleft' modifies command
-#define NV_KEEPREG  0x100       // don't clear regname
-#define NV_NCW      0x200       // not allowed in command-line window
+#define NV_SS      0x10   // may start selection
+#define NV_SSS     0x20   // may start selection with shift modifier
+#define NV_STS     0x40   // may stop selection without shift modif.
+#define NV_RL      0x80   // 'rightleft' modifies command
+#define NV_KEEPREG 0x100  // don't clear regname
+#define NV_NCW     0x200  // not allowed in command-line window
 
 // Generally speaking, every Normal mode command should either clear any
 // pending operator (with *clearop*()), or set the motion type variable
@@ -161,201 +161,201 @@ typedef void (*nv_func_T)(cmdarg_T *cap);
 /// The order doesn't matter, init_normal_cmds() will create a sorted index.
 /// It is faster when all keys from zero to '~' are present.
 static const struct nv_cmd {
-  int cmd_char;                 ///< (first) command character
-  nv_func_T cmd_func;           ///< function for this command
-  uint16_t cmd_flags;           ///< NV_ flags
-  int16_t cmd_arg;              ///< value for ca.arg
+  int cmd_char;        ///< (first) command character
+  nv_func_T cmd_func;  ///< function for this command
+  uint16_t cmd_flags;  ///< NV_ flags
+  int16_t cmd_arg;     ///< value for ca.arg
 } nv_cmds[] = {
-  { NUL,       nv_error,       0,                      0 },
-  { Ctrl_A,    nv_addsub,      0,                      0 },
-  { Ctrl_B,    nv_page,        NV_STS,                 BACKWARD },
-  { Ctrl_C,    nv_esc,         0,                      true },
-  { Ctrl_D,    nv_halfpage,    0,                      0 },
-  { Ctrl_E,    nv_scroll_line, 0,                      true },
-  { Ctrl_F,    nv_page,        NV_STS,                 FORWARD },
-  { Ctrl_G,    nv_ctrlg,       0,                      0 },
-  { Ctrl_H,    nv_ctrlh,       0,                      0 },
-  { Ctrl_I,    nv_pcmark,      0,                      0 },
-  { NL,        nv_down,        0,                      false },
-  { Ctrl_K,    nv_error,       0,                      0 },
-  { Ctrl_L,    nv_clear,       0,                      0 },
-  { CAR,       nv_down,        0,                      true },
-  { Ctrl_N,    nv_down,        NV_STS,                 false },
-  { Ctrl_O,    nv_ctrlo,       0,                      0 },
-  { Ctrl_P,    nv_up,          NV_STS,                 false },
-  { Ctrl_Q,    nv_visual,      0,                      false },
-  { Ctrl_R,    nv_redo_or_register, 0,                      0 },
-  { Ctrl_S,    nv_ignore,      0,                      0 },
-  { Ctrl_T,    nv_tagpop,      NV_NCW,                 0 },
-  { Ctrl_U,    nv_halfpage,    0,                      0 },
-  { Ctrl_V,    nv_visual,      0,                      false },
-  { 'V',       nv_visual,      0,                      false },
-  { 'v',       nv_visual,      0,                      false },
-  { Ctrl_W,    nv_window,      0,                      0 },
-  { Ctrl_X,    nv_addsub,      0,                      0 },
-  { Ctrl_Y,    nv_scroll_line, 0,                      false },
-  { Ctrl_Z,    nv_suspend,     0,                      0 },
-  { ESC,       nv_esc,         0,                      false },
-  { Ctrl_BSL,  nv_normal,      NV_NCH_ALW,             0 },
-  { Ctrl_RSB,  nv_ident,       NV_NCW,                 0 },
-  { Ctrl_HAT,  nv_hat,         NV_NCW,                 0 },
-  { Ctrl__,    nv_error,       0,                      0 },
-  { ' ',       nv_right,       0,                      0 },
-  { '!',       nv_operator,    0,                      0 },
-  { '"',       nv_regname,     NV_NCH_NOP|NV_KEEPREG,  0 },
-  { '#',       nv_ident,       0,                      0 },
-  { '$',       nv_dollar,      0,                      0 },
-  { '%',       nv_percent,     0,                      0 },
-  { '&',       nv_optrans,     0,                      0 },
-  { '\'',      nv_gomark,      NV_NCH_ALW,             true },
-  { '(',       nv_brace,       0,                      BACKWARD },
-  { ')',       nv_brace,       0,                      FORWARD },
-  { '*',       nv_ident,       0,                      0 },
-  { '+',       nv_down,        0,                      true },
-  { ',',       nv_csearch,     0,                      true },
-  { '-',       nv_up,          0,                      true },
-  { '.',       nv_dot,         NV_KEEPREG,             0 },
-  { '/',       nv_search,      0,                      false },
-  { '0',       nv_beginline,   0,                      0 },
-  { '1',       nv_ignore,      0,                      0 },
-  { '2',       nv_ignore,      0,                      0 },
-  { '3',       nv_ignore,      0,                      0 },
-  { '4',       nv_ignore,      0,                      0 },
-  { '5',       nv_ignore,      0,                      0 },
-  { '6',       nv_ignore,      0,                      0 },
-  { '7',       nv_ignore,      0,                      0 },
-  { '8',       nv_ignore,      0,                      0 },
-  { '9',       nv_ignore,      0,                      0 },
-  { ':',       nv_colon,       0,                      0 },
-  { ';',       nv_csearch,     0,                      false },
-  { '<',       nv_operator,    NV_RL,                  0 },
-  { '=',       nv_operator,    0,                      0 },
-  { '>',       nv_operator,    NV_RL,                  0 },
-  { '?',       nv_search,      0,                      false },
-  { '@',       nv_at,          NV_NCH_NOP,             false },
-  { 'A',       nv_edit,        0,                      0 },
-  { 'B',       nv_bck_word,    0,                      1 },
-  { 'C',       nv_abbrev,      NV_KEEPREG,             0 },
-  { 'D',       nv_abbrev,      NV_KEEPREG,             0 },
-  { 'E',       nv_wordcmd,     0,                      true },
-  { 'F',       nv_csearch,     NV_NCH_ALW|NV_LANG,     BACKWARD },
-  { 'G',       nv_goto,        0,                      true },
-  { 'H',       nv_scroll,      0,                      0 },
-  { 'I',       nv_edit,        0,                      0 },
-  { 'J',       nv_join,        0,                      0 },
-  { 'K',       nv_ident,       0,                      0 },
-  { 'L',       nv_scroll,      0,                      0 },
-  { 'M',       nv_scroll,      0,                      0 },
-  { 'N',       nv_next,        0,                      SEARCH_REV },
-  { 'O',       nv_open,        0,                      0 },
-  { 'P',       nv_put,         0,                      0 },
-  { 'Q',       nv_regreplay, 0,                      0 },
-  { 'R',       nv_Replace,     0,                      false },
-  { 'S',       nv_subst,       NV_KEEPREG,             0 },
-  { 'T',       nv_csearch,     NV_NCH_ALW|NV_LANG,     BACKWARD },
-  { 'U',       nv_Undo,        0,                      0 },
-  { 'W',       nv_wordcmd,     0,                      true },
-  { 'X',       nv_abbrev,      NV_KEEPREG,             0 },
-  { 'Y',       nv_abbrev,      NV_KEEPREG,             0 },
-  { 'Z',       nv_Zet,         NV_NCH_NOP|NV_NCW,      0 },
-  { '[',       nv_brackets,    NV_NCH_ALW,             BACKWARD },
-  { '\\',      nv_error,       0,                      0 },
-  { ']',       nv_brackets,    NV_NCH_ALW,             FORWARD },
-  { '^',       nv_beginline,   0,                      BL_WHITE | BL_FIX },
-  { '_',       nv_lineop,      0,                      0 },
-  { '`',       nv_gomark,      NV_NCH_ALW,             false },
-  { 'a',       nv_edit,        NV_NCH,                 0 },
-  { 'b',       nv_bck_word,    0,                      0 },
-  { 'c',       nv_operator,    0,                      0 },
-  { 'd',       nv_operator,    0,                      0 },
-  { 'e',       nv_wordcmd,     0,                      false },
-  { 'f',       nv_csearch,     NV_NCH_ALW|NV_LANG,     FORWARD },
-  { 'g',       nv_g_cmd,       NV_NCH_ALW,             false },
-  { 'h',       nv_left,        NV_RL,                  0 },
-  { 'i',       nv_edit,        NV_NCH,                 0 },
-  { 'j',       nv_down,        0,                      false },
-  { 'k',       nv_up,          0,                      false },
-  { 'l',       nv_right,       NV_RL,                  0 },
-  { 'm',       nv_mark,        NV_NCH_NOP,             0 },
-  { 'n',       nv_next,        0,                      0 },
-  { 'o',       nv_open,        0,                      0 },
-  { 'p',       nv_put,         0,                      0 },
-  { 'q',       nv_record,      NV_NCH,                 0 },
-  { 'r',       nv_replace,     NV_NCH_NOP|NV_LANG,     0 },
-  { 's',       nv_subst,       NV_KEEPREG,             0 },
-  { 't',       nv_csearch,     NV_NCH_ALW|NV_LANG,     FORWARD },
-  { 'u',       nv_undo,        0,                      0 },
-  { 'w',       nv_wordcmd,     0,                      false },
-  { 'x',       nv_abbrev,      NV_KEEPREG,             0 },
-  { 'y',       nv_operator,    0,                      0 },
-  { 'z',       nv_zet,         NV_NCH_ALW,             0 },
-  { '{',       nv_findpar,     0,                      BACKWARD },
-  { '|',       nv_pipe,        0,                      0 },
-  { '}',       nv_findpar,     0,                      FORWARD },
-  { '~',       nv_tilde,       0,                      0 },
+  { NUL, nv_error, 0, 0 },
+  { Ctrl_A, nv_addsub, 0, 0 },
+  { Ctrl_B, nv_page, NV_STS, BACKWARD },
+  { Ctrl_C, nv_esc, 0, true },
+  { Ctrl_D, nv_halfpage, 0, 0 },
+  { Ctrl_E, nv_scroll_line, 0, true },
+  { Ctrl_F, nv_page, NV_STS, FORWARD },
+  { Ctrl_G, nv_ctrlg, 0, 0 },
+  { Ctrl_H, nv_ctrlh, 0, 0 },
+  { Ctrl_I, nv_pcmark, 0, 0 },
+  { NL, nv_down, 0, false },
+  { Ctrl_K, nv_error, 0, 0 },
+  { Ctrl_L, nv_clear, 0, 0 },
+  { CAR, nv_down, 0, true },
+  { Ctrl_N, nv_down, NV_STS, false },
+  { Ctrl_O, nv_ctrlo, 0, 0 },
+  { Ctrl_P, nv_up, NV_STS, false },
+  { Ctrl_Q, nv_visual, 0, false },
+  { Ctrl_R, nv_redo_or_register, 0, 0 },
+  { Ctrl_S, nv_ignore, 0, 0 },
+  { Ctrl_T, nv_tagpop, NV_NCW, 0 },
+  { Ctrl_U, nv_halfpage, 0, 0 },
+  { Ctrl_V, nv_visual, 0, false },
+  { 'V', nv_visual, 0, false },
+  { 'v', nv_visual, 0, false },
+  { Ctrl_W, nv_window, 0, 0 },
+  { Ctrl_X, nv_addsub, 0, 0 },
+  { Ctrl_Y, nv_scroll_line, 0, false },
+  { Ctrl_Z, nv_suspend, 0, 0 },
+  { ESC, nv_esc, 0, false },
+  { Ctrl_BSL, nv_normal, NV_NCH_ALW, 0 },
+  { Ctrl_RSB, nv_ident, NV_NCW, 0 },
+  { Ctrl_HAT, nv_hat, NV_NCW, 0 },
+  { Ctrl__, nv_error, 0, 0 },
+  { ' ', nv_right, 0, 0 },
+  { '!', nv_operator, 0, 0 },
+  { '"', nv_regname, NV_NCH_NOP | NV_KEEPREG, 0 },
+  { '#', nv_ident, 0, 0 },
+  { '$', nv_dollar, 0, 0 },
+  { '%', nv_percent, 0, 0 },
+  { '&', nv_optrans, 0, 0 },
+  { '\'', nv_gomark, NV_NCH_ALW, true },
+  { '(', nv_brace, 0, BACKWARD },
+  { ')', nv_brace, 0, FORWARD },
+  { '*', nv_ident, 0, 0 },
+  { '+', nv_down, 0, true },
+  { ',', nv_csearch, 0, true },
+  { '-', nv_up, 0, true },
+  { '.', nv_dot, NV_KEEPREG, 0 },
+  { '/', nv_search, 0, false },
+  { '0', nv_beginline, 0, 0 },
+  { '1', nv_ignore, 0, 0 },
+  { '2', nv_ignore, 0, 0 },
+  { '3', nv_ignore, 0, 0 },
+  { '4', nv_ignore, 0, 0 },
+  { '5', nv_ignore, 0, 0 },
+  { '6', nv_ignore, 0, 0 },
+  { '7', nv_ignore, 0, 0 },
+  { '8', nv_ignore, 0, 0 },
+  { '9', nv_ignore, 0, 0 },
+  { ':', nv_colon, 0, 0 },
+  { ';', nv_csearch, 0, false },
+  { '<', nv_operator, NV_RL, 0 },
+  { '=', nv_operator, 0, 0 },
+  { '>', nv_operator, NV_RL, 0 },
+  { '?', nv_search, 0, false },
+  { '@', nv_at, NV_NCH_NOP, false },
+  { 'A', nv_edit, 0, 0 },
+  { 'B', nv_bck_word, 0, 1 },
+  { 'C', nv_abbrev, NV_KEEPREG, 0 },
+  { 'D', nv_abbrev, NV_KEEPREG, 0 },
+  { 'E', nv_wordcmd, 0, true },
+  { 'F', nv_csearch, NV_NCH_ALW | NV_LANG, BACKWARD },
+  { 'G', nv_goto, 0, true },
+  { 'H', nv_scroll, 0, 0 },
+  { 'I', nv_edit, 0, 0 },
+  { 'J', nv_join, 0, 0 },
+  { 'K', nv_ident, 0, 0 },
+  { 'L', nv_scroll, 0, 0 },
+  { 'M', nv_scroll, 0, 0 },
+  { 'N', nv_next, 0, SEARCH_REV },
+  { 'O', nv_open, 0, 0 },
+  { 'P', nv_put, 0, 0 },
+  { 'Q', nv_regreplay, 0, 0 },
+  { 'R', nv_Replace, 0, false },
+  { 'S', nv_subst, NV_KEEPREG, 0 },
+  { 'T', nv_csearch, NV_NCH_ALW | NV_LANG, BACKWARD },
+  { 'U', nv_Undo, 0, 0 },
+  { 'W', nv_wordcmd, 0, true },
+  { 'X', nv_abbrev, NV_KEEPREG, 0 },
+  { 'Y', nv_abbrev, NV_KEEPREG, 0 },
+  { 'Z', nv_Zet, NV_NCH_NOP | NV_NCW, 0 },
+  { '[', nv_brackets, NV_NCH_ALW, BACKWARD },
+  { '\\', nv_error, 0, 0 },
+  { ']', nv_brackets, NV_NCH_ALW, FORWARD },
+  { '^', nv_beginline, 0, BL_WHITE | BL_FIX },
+  { '_', nv_lineop, 0, 0 },
+  { '`', nv_gomark, NV_NCH_ALW, false },
+  { 'a', nv_edit, NV_NCH, 0 },
+  { 'b', nv_bck_word, 0, 0 },
+  { 'c', nv_operator, 0, 0 },
+  { 'd', nv_operator, 0, 0 },
+  { 'e', nv_wordcmd, 0, false },
+  { 'f', nv_csearch, NV_NCH_ALW | NV_LANG, FORWARD },
+  { 'g', nv_g_cmd, NV_NCH_ALW, false },
+  { 'h', nv_left, NV_RL, 0 },
+  { 'i', nv_edit, NV_NCH, 0 },
+  { 'j', nv_down, 0, false },
+  { 'k', nv_up, 0, false },
+  { 'l', nv_right, NV_RL, 0 },
+  { 'm', nv_mark, NV_NCH_NOP, 0 },
+  { 'n', nv_next, 0, 0 },
+  { 'o', nv_open, 0, 0 },
+  { 'p', nv_put, 0, 0 },
+  { 'q', nv_record, NV_NCH, 0 },
+  { 'r', nv_replace, NV_NCH_NOP | NV_LANG, 0 },
+  { 's', nv_subst, NV_KEEPREG, 0 },
+  { 't', nv_csearch, NV_NCH_ALW | NV_LANG, FORWARD },
+  { 'u', nv_undo, 0, 0 },
+  { 'w', nv_wordcmd, 0, false },
+  { 'x', nv_abbrev, NV_KEEPREG, 0 },
+  { 'y', nv_operator, 0, 0 },
+  { 'z', nv_zet, NV_NCH_ALW, 0 },
+  { '{', nv_findpar, 0, BACKWARD },
+  { '|', nv_pipe, 0, 0 },
+  { '}', nv_findpar, 0, FORWARD },
+  { '~', nv_tilde, 0, 0 },
 
   // pound sign
-  { POUND,     nv_ident,       0,                      0 },
-  { K_MOUSEUP, nv_mousescroll, 0,                      MSCR_UP },
-  { K_MOUSEDOWN, nv_mousescroll, 0,                    MSCR_DOWN },
-  { K_MOUSELEFT, nv_mousescroll, 0,                    MSCR_LEFT },
-  { K_MOUSERIGHT, nv_mousescroll, 0,                   MSCR_RIGHT },
-  { K_LEFTMOUSE, nv_mouse,     0,                      0 },
-  { K_LEFTMOUSE_NM, nv_mouse,  0,                      0 },
-  { K_LEFTDRAG, nv_mouse,      0,                      0 },
-  { K_LEFTRELEASE, nv_mouse,   0,                      0 },
-  { K_LEFTRELEASE_NM, nv_mouse, 0,                     0 },
-  { K_MOUSEMOVE, nv_mouse,     0,                      0 },
-  { K_MIDDLEMOUSE, nv_mouse,   0,                      0 },
-  { K_MIDDLEDRAG, nv_mouse,    0,                      0 },
-  { K_MIDDLERELEASE, nv_mouse, 0,                      0 },
-  { K_RIGHTMOUSE, nv_mouse,    0,                      0 },
-  { K_RIGHTDRAG, nv_mouse,     0,                      0 },
-  { K_RIGHTRELEASE, nv_mouse,  0,                      0 },
-  { K_X1MOUSE, nv_mouse,       0,                      0 },
-  { K_X1DRAG, nv_mouse,        0,                      0 },
-  { K_X1RELEASE, nv_mouse,     0,                      0 },
-  { K_X2MOUSE, nv_mouse,       0,                      0 },
-  { K_X2DRAG, nv_mouse,        0,                      0 },
-  { K_X2RELEASE, nv_mouse,     0,                      0 },
-  { K_IGNORE,  nv_ignore,      NV_KEEPREG,             0 },
-  { K_NOP,     nv_nop,         0,                      0 },
-  { K_INS,     nv_edit,        0,                      0 },
-  { K_KINS,    nv_edit,        0,                      0 },
-  { K_BS,      nv_ctrlh,       0,                      0 },
-  { K_UP,      nv_up,          NV_SSS|NV_STS,          false },
-  { K_S_UP,    nv_page,        NV_SS,                  BACKWARD },
-  { K_DOWN,    nv_down,        NV_SSS|NV_STS,          false },
-  { K_S_DOWN,  nv_page,        NV_SS,                  FORWARD },
-  { K_LEFT,    nv_left,        NV_SSS|NV_STS|NV_RL,    0 },
-  { K_S_LEFT,  nv_bck_word,    NV_SS|NV_RL,            0 },
-  { K_C_LEFT,  nv_bck_word,    NV_SSS|NV_RL|NV_STS,    1 },
-  { K_RIGHT,   nv_right,       NV_SSS|NV_STS|NV_RL,    0 },
-  { K_S_RIGHT, nv_wordcmd,     NV_SS|NV_RL,            false },
-  { K_C_RIGHT, nv_wordcmd,     NV_SSS|NV_RL|NV_STS,    true },
-  { K_PAGEUP,  nv_page,        NV_SSS|NV_STS,          BACKWARD },
-  { K_KPAGEUP, nv_page,        NV_SSS|NV_STS,          BACKWARD },
-  { K_PAGEDOWN, nv_page,       NV_SSS|NV_STS,          FORWARD },
-  { K_KPAGEDOWN, nv_page,      NV_SSS|NV_STS,          FORWARD },
-  { K_END,     nv_end,         NV_SSS|NV_STS,          false },
-  { K_KEND,    nv_end,         NV_SSS|NV_STS,          false },
-  { K_S_END,   nv_end,         NV_SS,                  false },
-  { K_C_END,   nv_end,         NV_SSS|NV_STS,          true },
-  { K_HOME,    nv_home,        NV_SSS|NV_STS,          0 },
-  { K_KHOME,   nv_home,        NV_SSS|NV_STS,          0 },
-  { K_S_HOME,  nv_home,        NV_SS,                  0 },
-  { K_C_HOME,  nv_goto,        NV_SSS|NV_STS,          false },
-  { K_DEL,     nv_abbrev,      0,                      0 },
-  { K_KDEL,    nv_abbrev,      0,                      0 },
-  { K_UNDO,    nv_kundo,       0,                      0 },
-  { K_HELP,    nv_help,        NV_NCW,                 0 },
-  { K_F1,      nv_help,        NV_NCW,                 0 },
-  { K_XF1,     nv_help,        NV_NCW,                 0 },
-  { K_SELECT,  nv_select,      0,                      0 },
-  { K_PASTE_START, nv_paste,   NV_KEEPREG,             0 },
-  { K_EVENT,   nv_event,       NV_KEEPREG,             0 },
-  { K_COMMAND, nv_colon,       0,                      0 },
-  { K_LUA, nv_colon,           0,                      0 },
+  { POUND, nv_ident, 0, 0 },
+  { K_MOUSEUP, nv_mousescroll, 0, MSCR_UP },
+  { K_MOUSEDOWN, nv_mousescroll, 0, MSCR_DOWN },
+  { K_MOUSELEFT, nv_mousescroll, 0, MSCR_LEFT },
+  { K_MOUSERIGHT, nv_mousescroll, 0, MSCR_RIGHT },
+  { K_LEFTMOUSE, nv_mouse, 0, 0 },
+  { K_LEFTMOUSE_NM, nv_mouse, 0, 0 },
+  { K_LEFTDRAG, nv_mouse, 0, 0 },
+  { K_LEFTRELEASE, nv_mouse, 0, 0 },
+  { K_LEFTRELEASE_NM, nv_mouse, 0, 0 },
+  { K_MOUSEMOVE, nv_mouse, 0, 0 },
+  { K_MIDDLEMOUSE, nv_mouse, 0, 0 },
+  { K_MIDDLEDRAG, nv_mouse, 0, 0 },
+  { K_MIDDLERELEASE, nv_mouse, 0, 0 },
+  { K_RIGHTMOUSE, nv_mouse, 0, 0 },
+  { K_RIGHTDRAG, nv_mouse, 0, 0 },
+  { K_RIGHTRELEASE, nv_mouse, 0, 0 },
+  { K_X1MOUSE, nv_mouse, 0, 0 },
+  { K_X1DRAG, nv_mouse, 0, 0 },
+  { K_X1RELEASE, nv_mouse, 0, 0 },
+  { K_X2MOUSE, nv_mouse, 0, 0 },
+  { K_X2DRAG, nv_mouse, 0, 0 },
+  { K_X2RELEASE, nv_mouse, 0, 0 },
+  { K_IGNORE, nv_ignore, NV_KEEPREG, 0 },
+  { K_NOP, nv_nop, 0, 0 },
+  { K_INS, nv_edit, 0, 0 },
+  { K_KINS, nv_edit, 0, 0 },
+  { K_BS, nv_ctrlh, 0, 0 },
+  { K_UP, nv_up, NV_SSS | NV_STS, false },
+  { K_S_UP, nv_page, NV_SS, BACKWARD },
+  { K_DOWN, nv_down, NV_SSS | NV_STS, false },
+  { K_S_DOWN, nv_page, NV_SS, FORWARD },
+  { K_LEFT, nv_left, NV_SSS | NV_STS | NV_RL, 0 },
+  { K_S_LEFT, nv_bck_word, NV_SS | NV_RL, 0 },
+  { K_C_LEFT, nv_bck_word, NV_SSS | NV_RL | NV_STS, 1 },
+  { K_RIGHT, nv_right, NV_SSS | NV_STS | NV_RL, 0 },
+  { K_S_RIGHT, nv_wordcmd, NV_SS | NV_RL, false },
+  { K_C_RIGHT, nv_wordcmd, NV_SSS | NV_RL | NV_STS, true },
+  { K_PAGEUP, nv_page, NV_SSS | NV_STS, BACKWARD },
+  { K_KPAGEUP, nv_page, NV_SSS | NV_STS, BACKWARD },
+  { K_PAGEDOWN, nv_page, NV_SSS | NV_STS, FORWARD },
+  { K_KPAGEDOWN, nv_page, NV_SSS | NV_STS, FORWARD },
+  { K_END, nv_end, NV_SSS | NV_STS, false },
+  { K_KEND, nv_end, NV_SSS | NV_STS, false },
+  { K_S_END, nv_end, NV_SS, false },
+  { K_C_END, nv_end, NV_SSS | NV_STS, true },
+  { K_HOME, nv_home, NV_SSS | NV_STS, 0 },
+  { K_KHOME, nv_home, NV_SSS | NV_STS, 0 },
+  { K_S_HOME, nv_home, NV_SS, 0 },
+  { K_C_HOME, nv_goto, NV_SSS | NV_STS, false },
+  { K_DEL, nv_abbrev, 0, 0 },
+  { K_KDEL, nv_abbrev, 0, 0 },
+  { K_UNDO, nv_kundo, 0, 0 },
+  { K_HELP, nv_help, NV_NCW, 0 },
+  { K_F1, nv_help, NV_NCW, 0 },
+  { K_XF1, nv_help, NV_NCW, 0 },
+  // { K_SELECT, nv_select, 0, 0 },
+  { K_PASTE_START, nv_paste, NV_KEEPREG, 0 },
+  { K_EVENT, nv_event, NV_KEEPREG, 0 },
+  { K_COMMAND, nv_colon, 0, 0 },
+  { K_LUA, nv_colon, 0, 0 },
 };
 
 // Number of commands in nv_cmds[].
@@ -493,11 +493,8 @@ static oparg_T *current_oap = NULL;
 /// Includes typing a count or a register name.
 bool op_pending(void)
 {
-  return !(current_oap != NULL
-           && !finish_op
-           && current_oap->prev_opcount == 0
-           && current_oap->prev_count0 == 0
-           && current_oap->op_type == OP_NOP
+  return !(current_oap != NULL && !finish_op && current_oap->prev_opcount == 0
+           && current_oap->prev_count0 == 0 && current_oap->op_type == OP_NOP
            && current_oap->regname == NUL);
 }
 
@@ -574,9 +571,7 @@ static void normal_prepare(NormalState *s)
 static bool normal_handle_special_visual_command(NormalState *s)
 {
   // when 'keymodel' contains "stopsel" may stop Select/Visual mode
-  if (km_stopsel
-      && (nv_cmds[s->idx].cmd_flags & NV_STS)
-      && !(mod_mask & MOD_MASK_SHIFT)) {
+  if (km_stopsel && (nv_cmds[s->idx].cmd_flags & NV_STS) && !(mod_mask & MOD_MASK_SHIFT)) {
     end_visual_mode();
     redraw_curbuf_later(UPD_INVERTED);
   }
@@ -591,8 +586,7 @@ static bool normal_handle_special_visual_command(NormalState *s)
         clearopbeep(&s->oa);
         return true;
       }
-    } else if ((nv_cmds[s->idx].cmd_flags & NV_SSS)
-               && (mod_mask & MOD_MASK_SHIFT)) {
+    } else if ((nv_cmds[s->idx].cmd_flags & NV_SSS) && (mod_mask & MOD_MASK_SHIFT)) {
       mod_mask &= ~MOD_MASK_SHIFT;
     }
   }
@@ -605,29 +599,26 @@ static bool normal_need_additional_char(NormalState *s)
   bool pending_op = s->oa.op_type != OP_NOP;
   int cmdchar = s->ca.cmdchar;
   // without NV_NCH we never need to check for an additional char
-  return flags & NV_NCH && (
-                            // NV_NCH_NOP is set and no operator is pending, get a second char
-                            ((flags & NV_NCH_NOP) == NV_NCH_NOP && !pending_op)
-                            // NV_NCH_ALW is set, always get a second char
-                            || (flags & NV_NCH_ALW) == NV_NCH_ALW
-                            // 'q' without a pending operator, recording or executing a register,
-                            // needs to be followed by a second char, examples:
-                            // - qc => record using register c
-                            // - q: => open command-line window
-                            || (cmdchar == 'q'
-                                && !pending_op
-                                && reg_recording == 0
-                                && reg_executing == 0)
-                            // 'a' or 'i' after an operator is a text object, examples:
-                            // - ciw => change inside word
-                            // - da( => delete parenthesis and everything inside.
-                            // Also, don't do anything when these keys are received in visual mode
-                            // so just get another char.
-                            //
-                            // TODO(tarruda): Visual state needs to be refactored into a
-                            // separate state that "inherits" from normal state.
-                            || ((cmdchar == 'a' || cmdchar == 'i')
-                                && (pending_op || VIsual_active)));
+  return flags & NV_NCH
+         && (
+             // NV_NCH_NOP is set and no operator is pending, get a second char
+             ((flags & NV_NCH_NOP) == NV_NCH_NOP && !pending_op)
+             // NV_NCH_ALW is set, always get a second char
+             || (flags & NV_NCH_ALW) == NV_NCH_ALW
+             // 'q' without a pending operator, recording or executing a register,
+             // needs to be followed by a second char, examples:
+             // - qc => record using register c
+             // - q: => open command-line window
+             || (cmdchar == 'q' && !pending_op && reg_recording == 0 && reg_executing == 0)
+             // 'a' or 'i' after an operator is a text object, examples:
+             // - ciw => change inside word
+             // - da( => delete parenthesis and everything inside.
+             // Also, don't do anything when these keys are received in visual mode
+             // so just get another char.
+             //
+             // TODO(tarruda): Visual state needs to be refactored into a
+             // separate state that "inherits" from normal state.
+             || ((cmdchar == 'a' || cmdchar == 'i') && (pending_op || VIsual_active)));
 }
 
 static bool normal_need_redraw_mode_message(NormalState *s)
@@ -642,11 +633,12 @@ static bool normal_need_redraw_mode_message(NormalState *s)
   // Don't redraw the screen, it would remove the message.
   return (
           // 'showmode' is set and messages can be printed
-          ((p_smd && msg_silent == 0
+          ((p_smd
+            && msg_silent == 0
             // must restart insert mode (ctrl+o or ctrl+l) or just entered visual mode
-            && (restart_edit != 0 || (VIsual_active
-                                      && s->old_pos.lnum == curwin->w_cursor.lnum
-                                      && s->old_pos.col == curwin->w_cursor.col))
+            && (restart_edit != 0
+                || (VIsual_active && s->old_pos.lnum == curwin->w_cursor.lnum
+                    && s->old_pos.col == curwin->w_cursor.col))
             // command-line must be cleared or redrawn
             && (clear_cmdline || redraw_cmdline)
             // some message was printed or scrolled
@@ -657,17 +649,11 @@ static bool normal_need_redraw_mode_message(NormalState *s)
             && KeyTyped)
            // must restart insert mode, not in visual mode and error message is
            // being shown
-           || (restart_edit != 0 && !VIsual_active && msg_scroll
-               && emsg_on_display))
+           || (restart_edit != 0 && !VIsual_active && msg_scroll && emsg_on_display))
           // no register was used
-          && s->oa.regname == 0
-          && !(s->ca.retval & CA_COMMAND_BUSY)
-          && stuff_empty()
+          && s->oa.regname == 0 && !(s->ca.retval & CA_COMMAND_BUSY) && stuff_empty()
           && typebuf_typed()
-          && emsg_silent == 0
-          && !in_assert_fails
-          && !did_wait_return
-          && s->oa.op_type == OP_NOP);
+          && emsg_silent == 0 && !in_assert_fails && !did_wait_return && s->oa.op_type == OP_NOP);
 }
 
 static void normal_redraw_mode_message(NormalState *s)
@@ -698,12 +684,12 @@ static void normal_redraw_mode_message(NormalState *s)
     xfree(kmsg);
   }
   setcursor();
-  ui_cursor_shape();                  // show different cursor shape
+  ui_cursor_shape();  // show different cursor shape
   ui_flush();
   if (msg_scroll || emsg_on_display) {
-    msg_delay(1003, true);    // wait extra second for scrolled or error message
+    msg_delay(1003, true);  // wait extra second for scrolled or error message
   }
-  msg_delay(3003, false);    // wait three seconds before doing 'showmode'
+  msg_delay(3003, false);  // wait three seconds before doing 'showmode'
   State = save_State;
 
   msg_scroll = false;
@@ -714,12 +700,12 @@ static void normal_redraw_mode_message(NormalState *s)
 static void normal_get_additional_char(NormalState *s)
 {
   int *cp;
-  bool repl = false;            // get character for replace mode
-  bool lit = false;             // get extra character literally
-  bool lang;                    // getting a text character
+  bool repl = false;  // get character for replace mode
+  bool lit = false;   // get extra character literally
+  bool lang;          // getting a text character
 
   no_mapping++;
-  allow_keys++;                 // no mapping for nchar, but allow key codes
+  allow_keys++;  // no mapping for nchar, but allow key codes
   // Don't generate a CursorHold event here, most commands can't handle
   // it, e.g., nv_replace(), nv_csearch().
   did_cursorhold = true;
@@ -731,14 +717,14 @@ static void normal_get_additional_char(NormalState *s)
     s->need_flushbuf |= add_to_showcmd(s->ca.nchar);
     if (s->ca.nchar == 'r' || s->ca.nchar == '\'' || s->ca.nchar == '`'
         || s->ca.nchar == Ctrl_BSL) {
-      cp = &s->ca.extra_char;            // need to get a third character
+      cp = &s->ca.extra_char;  // need to get a third character
       if (s->ca.nchar != 'r') {
-        lit = true;                           // get it literally
+        lit = true;  // get it literally
       } else {
-        repl = true;                          // get it in replace mode
+        repl = true;  // get it in replace mode
       }
     } else {
-      cp = NULL;                      // no third character needed
+      cp = NULL;  // no third character needed
     }
   } else {
     if (s->ca.cmdchar == 'r') {
@@ -780,8 +766,7 @@ static void normal_get_additional_char(NormalState *s)
 
     if (!lit) {
       // Typing CTRL-K gets a digraph.
-      if (*cp == Ctrl_K && ((nv_cmds[s->idx].cmd_flags & NV_LANG)
-                            || cp == &s->ca.extra_char)
+      if (*cp == Ctrl_K && ((nv_cmds[s->idx].cmd_flags & NV_LANG) || cp == &s->ca.extra_char)
           && vim_strchr(p_cpo, CPO_DIGRAPH) == NULL) {
         s->c = get_digraph(false);
         if (s->c > 0) {
@@ -798,14 +783,12 @@ static void normal_get_additional_char(NormalState *s)
 
     // When the next character is CTRL-\ a following CTRL-N means the
     // command is aborted and we go to Normal mode.
-    if (cp == &s->ca.extra_char
-        && s->ca.nchar == Ctrl_BSL
+    if (cp == &s->ca.extra_char && s->ca.nchar == Ctrl_BSL
         && (s->ca.extra_char == Ctrl_N || s->ca.extra_char == Ctrl_G)) {
       s->ca.cmdchar = Ctrl_BSL;
       s->ca.nchar = s->ca.extra_char;
       s->idx = find_command(s->ca.cmdchar);
-    } else if ((s->ca.nchar == 'n' || s->ca.nchar == 'N')
-               && s->ca.cmdchar == 'g') {
+    } else if ((s->ca.nchar == 'n' || s->ca.nchar == 'N') && s->ca.cmdchar == 'g') {
       s->ca.oap->op_type = get_op_type(*cp, NUL);
     } else if (*cp == Ctrl_BSL) {
       int towait = (p_ttm >= 0 ? (int)p_ttm : (int)p_tm);
@@ -839,12 +822,11 @@ static void normal_get_additional_char(NormalState *s)
       GraphemeState state = GRAPHEME_STATE_INIT;
       int prev_code = s->ca.nchar;
 
-      while ((s->c = vpeekc()) > 0
-             && (s->c >= 0x100 || MB_BYTE2LEN(vpeekc()) > 1)) {
+      while ((s->c = vpeekc()) > 0 && (s->c >= 0x100 || MB_BYTE2LEN(vpeekc()) > 1)) {
         s->c = plain_vgetc();
 
         if (!utf_iscomposing(prev_code, s->c, &state)) {
-          vungetc(s->c);                   // it wasn't, put it back
+          vungetc(s->c);  // it wasn't, put it back
           break;
         }
 
@@ -877,25 +859,35 @@ static void normal_invert_horizontal(NormalState *s)
 {
   switch (s->ca.cmdchar) {
   case 'l':
-    s->ca.cmdchar = 'h'; break;
+    s->ca.cmdchar = 'h';
+    break;
   case K_RIGHT:
-    s->ca.cmdchar = K_LEFT; break;
+    s->ca.cmdchar = K_LEFT;
+    break;
   case K_S_RIGHT:
-    s->ca.cmdchar = K_S_LEFT; break;
+    s->ca.cmdchar = K_S_LEFT;
+    break;
   case K_C_RIGHT:
-    s->ca.cmdchar = K_C_LEFT; break;
+    s->ca.cmdchar = K_C_LEFT;
+    break;
   case 'h':
-    s->ca.cmdchar = 'l'; break;
+    s->ca.cmdchar = 'l';
+    break;
   case K_LEFT:
-    s->ca.cmdchar = K_RIGHT; break;
+    s->ca.cmdchar = K_RIGHT;
+    break;
   case K_S_LEFT:
-    s->ca.cmdchar = K_S_RIGHT; break;
+    s->ca.cmdchar = K_S_RIGHT;
+    break;
   case K_C_LEFT:
-    s->ca.cmdchar = K_C_RIGHT; break;
+    s->ca.cmdchar = K_C_RIGHT;
+    break;
   case '>':
-    s->ca.cmdchar = '<'; break;
+    s->ca.cmdchar = '<';
+    break;
   case '<':
-    s->ca.cmdchar = '>'; break;
+    s->ca.cmdchar = '>';
+    break;
   }
   s->idx = find_command(s->ca.cmdchar);
 }
@@ -912,7 +904,7 @@ static bool normal_get_command_count(NormalState *s)
          || (s->ca.count0 != 0 && (s->c == K_DEL || s->c == K_KDEL || s->c == '0'))) {
     if (s->c == K_DEL || s->c == K_KDEL) {
       s->ca.count0 /= 10;
-      del_from_showcmd(4);            // delete the digit and ~@%
+      del_from_showcmd(4);  // delete the digit and ~@%
     } else if (s->ca.count0 > 99999999) {
       s->ca.count0 = 999999999;
     } else {
@@ -928,10 +920,10 @@ static bool normal_get_command_count(NormalState *s)
 
     if (s->ctrl_w) {
       no_mapping++;
-      allow_keys++;                   // no mapping for nchar, but keys
+      allow_keys++;  // no mapping for nchar, but keys
     }
 
-    no_zero_mapping++;                // don't map zero here
+    no_zero_mapping++;  // don't map zero here
     s->c = plain_vgetc();
     LANGMAP_ADJUST(s->c, true);
     no_zero_mapping--;
@@ -945,11 +937,11 @@ static bool normal_get_command_count(NormalState *s)
   // If we got CTRL-W there may be a/another count
   if (s->c == Ctrl_W && !s->ctrl_w && s->oa.op_type == OP_NOP) {
     s->ctrl_w = true;
-    s->ca.opcount = s->ca.count0;           // remember first count
+    s->ca.opcount = s->ca.count0;  // remember first count
     s->ca.count0 = 0;
     no_mapping++;
-    allow_keys++;                        // no mapping for nchar, but keys
-    s->c = plain_vgetc();                // get next character
+    allow_keys++;          // no mapping for nchar, but keys
+    s->c = plain_vgetc();  // get next character
     LANGMAP_ADJUST(s->c, true);
     no_mapping--;
     allow_keys--;
@@ -970,9 +962,7 @@ static void normal_finish_command(NormalState *s)
 
   // If we didn't start or finish an operator, reset oap->regname, unless we
   // need it later.
-  if (!finish_op
-      && !s->oa.op_type
-      && (s->idx < 0 || !(nv_cmds[s->idx].cmd_flags & NV_KEEPREG))) {
+  if (!finish_op && !s->oa.op_type && (s->idx < 0 || !(nv_cmds[s->idx].cmd_flags & NV_KEEPREG))) {
     clearop(&s->oa);
     set_reg_var(get_default_register_name());
   }
@@ -986,7 +976,8 @@ static void normal_finish_command(NormalState *s)
   // If an operation is pending, handle it.  But not for K_IGNORE or
   // K_MOUSEMOVE.
   if (s->ca.cmdchar != K_IGNORE && s->ca.cmdchar != K_MOUSEMOVE) {
-    did_visual_op = VIsual_active && s->oa.op_type != OP_NOP
+    did_visual_op = VIsual_active
+                    && s->oa.op_type != OP_NOP
                     // For OP_COLON, do_pending_operator() stuffs ':' into
                     // the read buffer, which isn't executed immediately.
                     && s->oa.op_type != OP_COLON;
@@ -1016,28 +1007,26 @@ normal_end:
   }
   // Redraw the cursor with another shape, if we were in Operator-pending
   // mode or did a replace command.
-  if (prev_finish_op || s->ca.cmdchar == 'r'
-      || (s->ca.cmdchar == 'g' && s->ca.nchar == 'r')) {
-    ui_cursor_shape();                  // may show different cursor shape
+  if (prev_finish_op || s->ca.cmdchar == 'r' || (s->ca.cmdchar == 'g' && s->ca.nchar == 'r')) {
+    ui_cursor_shape();  // may show different cursor shape
   }
 
-  if (s->oa.op_type == OP_NOP && s->oa.regname == 0
-      && s->ca.cmdchar != K_EVENT) {
+  if (s->oa.op_type == OP_NOP && s->oa.regname == 0 && s->ca.cmdchar != K_EVENT) {
     clear_showcmd();
   }
 
-  checkpcmark();                // check if we moved since setting pcmark
+  checkpcmark();  // check if we moved since setting pcmark
   xfree(s->ca.searchbuf);
 
   mb_check_adjust_col(curwin);  // #6203
 
   if (curwin->w_p_scb && s->toplevel) {
-    validate_cursor(curwin);          // may need to update w_leftcol
+    validate_cursor(curwin);  // may need to update w_leftcol
     do_check_scrollbind(true);
   }
 
   if (curwin->w_p_crb && s->toplevel) {
-    validate_cursor(curwin);          // may need to update w_leftcol
+    validate_cursor(curwin);  // may need to update w_leftcol
     do_check_cursorbind();
   }
 
@@ -1047,9 +1036,7 @@ normal_end:
   if (s->oa.op_type == OP_NOP
       && ((restart_edit != 0 && !VIsual_active && s->old_mapped_len == 0)
           || restart_VIsual_select == 1)
-      && !(s->ca.retval & CA_COMMAND_BUSY)
-      && stuff_empty()
-      && s->oa.regname == 0) {
+      && !(s->ca.retval & CA_COMMAND_BUSY) && stuff_empty() && s->oa.regname == 0) {
     if (restart_VIsual_select == 1) {
       VIsual_select = true;
       VIsual_select_reg = 0;
@@ -1074,7 +1061,7 @@ static int normal_execute(VimState *state, int key)
 {
   NormalState *s = (NormalState *)state;
   s->command_finished = false;
-  s->ctrl_w = false;                  // got CTRL-W command
+  s->ctrl_w = false;  // got CTRL-W command
   s->old_col = curwin->w_curswant;
   s->c = key;
 
@@ -1085,8 +1072,7 @@ static int normal_execute(VimState *state, int key)
   // long as the mapping is being executed.
   if (restart_edit == 0) {
     s->old_mapped_len = 0;
-  } else if (s->old_mapped_len || (VIsual_active && s->mapped_len == 0
-                                   && typebuf_maplen() > 0)) {
+  } else if (s->old_mapped_len || (VIsual_active && s->mapped_len == 0 && typebuf_maplen() > 0)) {
     s->old_mapped_len = typebuf_maplen();
   }
 
@@ -1095,8 +1081,8 @@ static int normal_execute(VimState *state, int key)
   }
 
   // In Select mode, typed text replaces the selection.
-  if (VIsual_active && VIsual_select && (vim_isprintc(s->c)
-                                         || s->c == NL || s->c == CAR || s->c == K_KENTER)) {
+  if (VIsual_active && VIsual_select
+      && (vim_isprintc(s->c) || s->c == NL || s->c == CAR || s->c == K_KENTER)) {
     // Fake a "c"hange command.
     // When "restart_edit" is set fake a "d"elete command, Insert mode will restart automatically.
     // Insert the typed character in the typeahead buffer, so that it can
@@ -1114,8 +1100,8 @@ static int normal_execute(VimState *state, int key)
     } else {
       s->c = 'c';
     }
-    msg_nowait = true;          // don't delay going to insert mode
-    s->old_mapped_len = 0;      // do go to Insert mode
+    msg_nowait = true;      // don't delay going to insert mode
+    s->old_mapped_len = 0;  // do go to Insert mode
   }
 
   s->need_flushbuf = add_to_showcmd(s->c);
@@ -1189,8 +1175,7 @@ static int normal_execute(VimState *state, int key)
     goto finish;
   }
 
-  if (curwin->w_p_rl && KeyTyped && !KeyStuffed
-      && (nv_cmds[s->idx].cmd_flags & NV_RL)) {
+  if (curwin->w_p_rl && KeyTyped && !KeyStuffed && (nv_cmds[s->idx].cmd_flags & NV_RL)) {
     // Invert horizontal movements and operations.  Only when typed by the
     // user directly, not when the result of a mapping or "x" translated
     // to "dl".
@@ -1223,11 +1208,11 @@ static int normal_execute(VimState *state, int key)
   }
 
   if (s->ca.cmdchar != K_IGNORE) {
-    msg_didout = false;        // don't scroll screen up for normal command
+    msg_didout = false;  // don't scroll screen up for normal command
     msg_col = 0;
   }
 
-  s->old_pos = curwin->w_cursor;           // remember where the cursor was
+  s->old_pos = curwin->w_cursor;  // remember where the cursor was
 
   // When 'keymodel' contains "startsel" some keys start Select/Visual
   // mode.
@@ -1237,8 +1222,7 @@ static int normal_execute(VimState *state, int key)
       unshift_special(&s->ca);
       s->idx = find_command(s->ca.cmdchar);
       assert(s->idx >= 0);
-    } else if ((nv_cmds[s->idx].cmd_flags & NV_SSS)
-               && (mod_mask & MOD_MASK_SHIFT)) {
+    } else if ((nv_cmds[s->idx].cmd_flags & NV_SSS) && (mod_mask & MOD_MASK_SHIFT)) {
       start_selection();
       mod_mask &= ~MOD_MASK_SHIFT;
     }
@@ -1278,8 +1262,7 @@ static void normal_check_interrupt(NormalState *s)
   // For ":g/pat/vi" we reset "got_int" when used once.  When used
   // a second time we go back to Ex mode and abort the ":g" command.
   if (got_int) {
-    if (s->noexmode && global_busy && !exmode_active
-        && s->previous_got_int) {
+    if (s->noexmode && global_busy && !exmode_active && s->previous_got_int) {
       // Typed two CTRL-C in a row: go back to ex mode as if "Q" was
       // used and keep "got_int" set, so that it aborts ":g".
       exmode_active = true;
@@ -1308,8 +1291,7 @@ static void normal_check_cursor_moved(NormalState *s)
 {
   // Trigger CursorMoved if the cursor moved.
   if (!finish_op && has_event(EVENT_CURSORMOVED)
-      && (last_cursormoved_win != curwin
-          || !equalpos(last_cursormoved, curwin->w_cursor))) {
+      && (last_cursormoved_win != curwin || !equalpos(last_cursormoved, curwin->w_cursor))) {
     apply_autocmds(EVENT_CURSORMOVED, NULL, NULL, false, curbuf);
     last_cursormoved_win = curwin;
     last_cursormoved = curwin->w_cursor;
@@ -1329,8 +1311,7 @@ static void normal_check_text_changed(NormalState *s)
 static void normal_check_buffer_modified(NormalState *s)
 {
   // Trigger BufModified if 'modified' changed.
-  if (!finish_op && has_event(EVENT_BUFMODIFIEDSET)
-      && curbuf->b_changed_invalid == true) {
+  if (!finish_op && has_event(EVENT_BUFMODIFIEDSET) && curbuf->b_changed_invalid == true) {
     apply_autocmds(EVENT_BUFMODIFIEDSET, NULL, NULL, false, curbuf);
     curbuf->b_changed_invalid = false;
   }
@@ -1403,7 +1384,7 @@ static void normal_redraw(NormalState *s)
 
   emsg_on_display = false;  // can delete error message now
   did_emsg = false;
-  msg_didany = false;  // reset lines_left in msg_start()
+  msg_didany = false;   // reset lines_left in msg_start()
   may_clear_sb_text();  // clear scroll-back text on next msg
 
   setcursor();
@@ -1523,7 +1504,7 @@ static void set_vcount_ca(cmdarg_T *cap, bool *set_prevcount)
     count = cap->opcount * (count == 0 ? 1 : count);
   }
   set_vcount(count, count == 0 ? 1 : count, *set_prevcount);
-  *set_prevcount = false;    // only set v:prevcount once
+  *set_prevcount = false;  // only set v:prevcount once
 }
 
 /// End Visual mode.
@@ -1607,8 +1588,7 @@ static bool find_is_eval_item(const char *const ptr, int *const colp, int *const
   }
 
   // two-character item: s->var
-  if (ptr[dir == BACKWARD ? 0 : 1] == '>'
-      && ptr[dir == BACKWARD ? -1 : 0] == '-') {
+  if (ptr[dir == BACKWARD ? 0 : 1] == '>' && ptr[dir == BACKWARD ? -1 : 0] == '-') {
     *colp += dir;
     return true;
   }
@@ -1635,12 +1615,11 @@ static bool find_is_eval_item(const char *const ptr, int *const colp, int *const
 ///        - FIND_EVAL:  find text useful for C program debugging
 /// @param offset  If not NULL, gets cursor position relative to start of `text`.
 /// @return  Text length, or zero if no text is found.
-size_t find_ident_under_cursor(char **text, int find_type, int *offset)
-  FUNC_ATTR_NONNULL_ARG(1)
+size_t find_ident_under_cursor(char **text, int find_type, int *offset) FUNC_ATTR_NONNULL_ARG(1)
 {
   int textcol = 0;
-  size_t len = find_ident_at_pos(curwin, curwin->w_cursor.lnum,
-                                 curwin->w_cursor.col, text, offset ? &textcol : NULL, find_type);
+  size_t len = find_ident_at_pos(curwin, curwin->w_cursor.lnum, curwin->w_cursor.col, text,
+                                 offset ? &textcol : NULL, find_type);
   if (offset) {
     *offset = curwin->w_cursor.col - textcol;
   }
@@ -1652,15 +1631,14 @@ size_t find_ident_under_cursor(char **text, int find_type, int *offset)
 ///
 /// @param textcol  column where "text" starts, can be NULL
 size_t find_ident_at_pos(win_T *wp, linenr_T lnum, colnr_T startcol, char **text, int *textcol,
-                         int find_type)
-  FUNC_ATTR_NONNULL_ARG(1, 4)
+                         int find_type) FUNC_ATTR_NONNULL_ARG(1, 4)
 {
-  int col = 0;         // init to shut up GCC
+  int col = 0;  // init to shut up GCC
   int i;
   int this_class = 0;
   int prev_class;
   int prevcol;
-  int bn = 0;                       // bracket nesting
+  int bn = 0;  // bracket nesting
 
   // if i == 0: try to find an identifier
   // if i == 1: try to find any non-white text
@@ -1694,12 +1672,8 @@ size_t find_ident_at_pos(win_T *wp, linenr_T lnum, colnr_T startcol, char **text
     while (col > 0 && this_class != 0) {
       prevcol = col - 1 - utf_head_off(ptr, ptr + col - 1);
       prev_class = mb_get_class(ptr + prevcol);
-      if (this_class != prev_class
-          && (i == 0
-              || prev_class == 0
-              || (find_type & FIND_IDENT))
-          && (!(find_type & FIND_EVAL)
-              || prevcol == 0
+      if (this_class != prev_class && (i == 0 || prev_class == 0 || (find_type & FIND_IDENT))
+          && (!(find_type & FIND_EVAL) || prevcol == 0
               || !find_is_eval_item(ptr + prevcol, &prevcol, &bn, BACKWARD))) {
         break;
       }
@@ -1736,11 +1710,8 @@ size_t find_ident_at_pos(win_T *wp, linenr_T lnum, colnr_T startcol, char **text
   // Search for point of changing multibyte character class.
   this_class = mb_get_class(ptr);
   while (ptr[col] != NUL
-         && ((i == 0
-              ? mb_get_class(ptr + col) == this_class
-              : mb_get_class(ptr + col) != 0)
-             || ((find_type & FIND_EVAL)
-                 && col <= (int)startcol
+         && ((i == 0 ? mb_get_class(ptr + col) == this_class : mb_get_class(ptr + col) != 0)
+             || ((find_type & FIND_EVAL) && col <= (int)startcol
                  && find_is_eval_item(ptr + col, &col, &bn, FORWARD)))) {
     col += utfc_ptr2len(ptr + col);
   }
@@ -1752,8 +1723,7 @@ size_t find_ident_at_pos(win_T *wp, linenr_T lnum, colnr_T startcol, char **text
 /// Prepare for redo of a normal command.
 static void prep_redo_cmd(cmdarg_T *cap)
 {
-  prep_redo(cap->oap->regname, cap->count0,
-            NUL, cap->cmdchar, NUL, NUL, NUL);
+  prep_redo(cap->oap->regname, cap->count0, NUL, cap->cmdchar, NUL, NUL, NUL);
   if (cap->nchar_len > 0) {
     AppendToRedobuff(cap->nchar_composing);
   } else {
@@ -1773,7 +1743,7 @@ void prep_redo_num2(int regname, int num1, int cmd1, int cmd2, int num2, int cmd
                     int cmd5)
 {
   ResetRedobuff();
-  if (regname != 0) {   // yank from specified buffer
+  if (regname != 0) {  // yank from specified buffer
     AppendCharToRedobuff('"');
     AppendCharToRedobuff(regname);
   }
@@ -1844,17 +1814,23 @@ static void unshift_special(cmdarg_T *cap)
 {
   switch (cap->cmdchar) {
   case K_S_RIGHT:
-    cap->cmdchar = K_RIGHT; break;
+    cap->cmdchar = K_RIGHT;
+    break;
   case K_S_LEFT:
-    cap->cmdchar = K_LEFT; break;
+    cap->cmdchar = K_LEFT;
+    break;
   case K_S_UP:
-    cap->cmdchar = K_UP; break;
+    cap->cmdchar = K_UP;
+    break;
   case K_S_DOWN:
-    cap->cmdchar = K_DOWN; break;
+    cap->cmdchar = K_DOWN;
+    break;
   case K_S_HOME:
-    cap->cmdchar = K_HOME; break;
+    cap->cmdchar = K_HOME;
+    break;
   case K_S_END:
-    cap->cmdchar = K_END; break;
+    cap->cmdchar = K_END;
+    break;
   }
   cap->cmdchar = simplify_key(cap->cmdchar, &mod_mask);
 }
@@ -1872,7 +1848,7 @@ void may_clear_cmdline(void)
 }
 
 // Routines for displaying a partly typed command
-static char old_showcmd_buf[SHOWCMD_BUFLEN];    // For push_showcmd()
+static char old_showcmd_buf[SHOWCMD_BUFLEN];  // For push_showcmd()
 static bool showcmd_is_clear = true;
 static bool showcmd_visual = false;
 
@@ -1911,8 +1887,8 @@ void clear_showcmd(void)
       getvcols(curwin, &curwin->w_cursor, &VIsual, &leftcol, &rightcol);
       p_sbr = saved_sbr;
       curwin->w_p_sbr = saved_w_sbr;
-      snprintf(showcmd_buf, SHOWCMD_BUFLEN, "%" PRId64 "x%" PRId64,
-               (int64_t)lines, (int64_t)rightcol - leftcol + 1);
+      snprintf(showcmd_buf, SHOWCMD_BUFLEN, "%" PRId64 "x%" PRId64, (int64_t)lines,
+               (int64_t)rightcol - leftcol + 1);
     } else if (VIsual_mode == 'V' || VIsual.lnum != curwin->w_cursor.lnum) {
       snprintf(showcmd_buf, SHOWCMD_BUFLEN, "%" PRId64, (int64_t)lines);
     } else {
@@ -1932,7 +1908,7 @@ void clear_showcmd(void)
         if (l == 0) {
           bytes++;
           chars++;
-          break;            // end of line
+          break;  // end of line
         }
         bytes += l;
         chars++;
@@ -1965,16 +1941,29 @@ void clear_showcmd(void)
 /// @return  true if output has been written (and setcursor() has been called).
 bool add_to_showcmd(int c)
 {
-  static int ignore[] = {
-    K_IGNORE,
-    K_LEFTMOUSE, K_LEFTDRAG, K_LEFTRELEASE, K_MOUSEMOVE,
-    K_MIDDLEMOUSE, K_MIDDLEDRAG, K_MIDDLERELEASE,
-    K_RIGHTMOUSE, K_RIGHTDRAG, K_RIGHTRELEASE,
-    K_MOUSEDOWN, K_MOUSEUP, K_MOUSELEFT, K_MOUSERIGHT,
-    K_X1MOUSE, K_X1DRAG, K_X1RELEASE, K_X2MOUSE, K_X2DRAG, K_X2RELEASE,
-    K_EVENT,
-    0
-  };
+  static int ignore[] = { K_IGNORE,
+                          K_LEFTMOUSE,
+                          K_LEFTDRAG,
+                          K_LEFTRELEASE,
+                          K_MOUSEMOVE,
+                          K_MIDDLEMOUSE,
+                          K_MIDDLEDRAG,
+                          K_MIDDLERELEASE,
+                          K_RIGHTMOUSE,
+                          K_RIGHTDRAG,
+                          K_RIGHTRELEASE,
+                          K_MOUSEDOWN,
+                          K_MOUSEUP,
+                          K_MOUSELEFT,
+                          K_MOUSERIGHT,
+                          K_X1MOUSE,
+                          K_X1DRAG,
+                          K_X1RELEASE,
+                          K_X2MOUSE,
+                          K_X2DRAG,
+                          K_X2RELEASE,
+                          K_EVENT,
+                          0 };
 
   if (!p_sc || msg_silent != 0 || ex_normal_busy) {
     return false;
@@ -2147,11 +2136,8 @@ void do_check_scrollbind(bool check)
       // Synchronize other windows, as necessary according to
       // 'scrollbind'.  Don't do this after an ":edit" command, except
       // when 'diff' is set.
-      if ((curwin->w_buffer == old_buf
-           || curwin->w_p_diff
-           )
-          && (vtopline != old_vtopline
-              || curwin->w_leftcol != old_leftcol)) {
+      if ((curwin->w_buffer == old_buf || curwin->w_p_diff)
+          && (vtopline != old_vtopline || curwin->w_leftcol != old_leftcol)) {
         check_scrollbind(vtopline - old_vtopline, curwin->w_leftcol - old_leftcol);
       }
     } else if (vim_strchr(p_sbo, 'j')) {  // jump flag set in 'scrollopt'
@@ -2186,8 +2172,7 @@ void check_scrollbind(linenr_T vtopline_diff, int leftcol_diff)
   colnr_T tgt_leftcol = curwin->w_leftcol;
 
   // check 'scrollopt' string for vertical and horizontal scroll options
-  bool want_ver = old_curwin->w_p_diff
-                  || (vim_strchr(p_sbo, 'v') && vtopline_diff != 0);
+  bool want_ver = old_curwin->w_p_diff || (vim_strchr(p_sbo, 'v') && vtopline_diff != 0);
   bool want_hor = (vim_strchr(p_sbo, 'h') && (leftcol_diff || vtopline_diff != 0));
 
   // loop through the scrollbound windows and scroll accordingly
@@ -2211,9 +2196,9 @@ void check_scrollbind(linenr_T vtopline_diff, int leftcol_diff)
         // Perf: reuse curr_vtopline to reduce the time in plines_m_win_fill().
         // Equivalent to:
         //   int max_vtopline = plines_m_win_fill(curwin, 1, curbuf->b_ml.ml_line_count);
-        int max_vtopline = curr_vtopline + curwin->w_topfill
-                           + plines_m_win_fill(curwin, curwin->w_topline + 1,
-                                               curbuf->b_ml.ml_line_count);
+        int max_vtopline
+          = curr_vtopline + curwin->w_topfill
+            + plines_m_win_fill(curwin, curwin->w_topline + 1, curbuf->b_ml.ml_line_count);
 
         int new_vtopline = MAX(MIN((linenr_T)curwin->w_scbind_pos, max_vtopline), 1);
 
@@ -2248,7 +2233,7 @@ void check_scrollbind(linenr_T vtopline_diff, int leftcol_diff)
 /// xon/xoff.
 static void nv_ignore(cmdarg_T *cap)
 {
-  cap->retval |= CA_COMMAND_BUSY;       // don't call edit() now
+  cap->retval |= CA_COMMAND_BUSY;  // don't call edit() now
 }
 
 /// Command character that doesn't do anything, but unlike nv_ignore() does
@@ -2385,26 +2370,24 @@ bool find_decl(char *ptr, size_t len, bool locally, bool thisblock, int flags_ar
   // Put "\V" before the pattern to avoid that the special meaning of "."
   // and "~" causes trouble.
   assert(patsize <= INT_MAX);
-  size_t patlen = (size_t)snprintf(pat, patsize,
-                                   vim_iswordp(ptr) ? "\\V\\<%.*s\\>" : "\\V%.*s",
-                                   (int)len, ptr);
+  size_t patlen
+    = (size_t)snprintf(pat, patsize, vim_iswordp(ptr) ? "\\V\\<%.*s\\>" : "\\V%.*s", (int)len, ptr);
   pos_T old_pos = curwin->w_cursor;
   bool save_p_ws = p_ws;
   bool save_p_scs = p_scs;
-  p_ws = false;         // don't wrap around end of file now
-  p_scs = false;        // don't switch ignorecase off now
+  p_ws = false;   // don't wrap around end of file now
+  p_scs = false;  // don't switch ignorecase off now
 
   // With "gD" go to line 1.
   // With "gd" Search back for the start of the current function, then go
   // back until a blank line.  If this fails go to line 1.
   if (!locally || !findpar(&incll, BACKWARD, 1, '{', false)) {
-    setpcmark();                        // Set in findpar() otherwise
+    setpcmark();  // Set in findpar() otherwise
     curwin->w_cursor.lnum = 1;
     par_pos = curwin->w_cursor;
   } else {
     par_pos = curwin->w_cursor;
-    while (curwin->w_cursor.lnum > 1
-           && *skipwhite(get_cursor_line_ptr()) != NUL) {
+    while (curwin->w_cursor.lnum > 1 && *skipwhite(get_cursor_line_ptr()) != NUL) {
       curwin->w_cursor.lnum--;
     }
   }
@@ -2413,10 +2396,10 @@ bool find_decl(char *ptr, size_t len, bool locally, bool thisblock, int flags_ar
   // Search forward for the identifier, ignore comment lines.
   clearpos(&found_pos);
   while (true) {
-    t = searchit(curwin, curbuf, &curwin->w_cursor, NULL, FORWARD,
-                 pat, patlen, 1, searchflags, RE_LAST, NULL);
+    t = searchit(curwin, curbuf, &curwin->w_cursor, NULL, FORWARD, pat, patlen, 1, searchflags,
+                 RE_LAST, NULL);
     if (curwin->w_cursor.lnum >= old_pos.lnum) {
-      t = false;         // match after start is failure too
+      t = false;  // match after start is failure too
     }
 
     if (thisblock && t != false) {
@@ -2505,10 +2488,10 @@ bool nv_screengo(oparg_T *oap, int dir, int dist, bool skip_conceal)
   int linelen = linetabsize(curwin, curwin->w_cursor.lnum);
   bool retval = true;
   bool atend = false;
-  int col_off1;                 // margin offset for first screen line
-  int col_off2;                 // margin offset for wrapped screen line
-  int width1;                   // text width for first screen line
-  int width2;                   // text width for wrapped screen line
+  int col_off1;  // margin offset for first screen line
+  int col_off2;  // margin offset for wrapped screen line
+  int width1;    // text width for first screen line
+  int width2;    // text width for wrapped screen line
 
   oap->motion_type = kMTCharWise;
   oap->inclusive = (curwin->w_curswant == MAXCOL);
@@ -2534,9 +2517,8 @@ bool nv_screengo(oparg_T *oap, int dir, int dist, bool skip_conceal)
       } else {
         curwin->w_curswant = width1 - 1;
         if (curwin->w_virtcol > curwin->w_curswant) {
-          curwin->w_curswant += ((curwin->w_virtcol
-                                  - curwin->w_curswant -
-                                  1) / width2 + 1) * width2;
+          curwin->w_curswant
+            += ((curwin->w_virtcol - curwin->w_curswant - 1) / width2 + 1) * width2;
         }
       }
     } else {
@@ -2620,8 +2602,7 @@ bool nv_screengo(oparg_T *oap, int dir, int dist, bool skip_conceal)
     }
 
     int c = utf_ptr2char(get_cursor_pos_ptr());
-    if (dir == FORWARD && virtcol < curwin->w_curswant
-        && (curwin->w_curswant <= (colnr_T)width1)
+    if (dir == FORWARD && virtcol < curwin->w_curswant && (curwin->w_curswant <= (colnr_T)width1)
         && !vim_isprintc(c) && c > 255) {
       oneright();
     }
@@ -2629,14 +2610,13 @@ bool nv_screengo(oparg_T *oap, int dir, int dist, bool skip_conceal)
     if (virtcol > curwin->w_curswant
         && (curwin->w_curswant < (colnr_T)width1
             ? (curwin->w_curswant > (colnr_T)width1 / 2)
-            : ((curwin->w_curswant - width1) % width2
-               > (colnr_T)width2 / 2))) {
+            : ((curwin->w_curswant - width1) % width2 > (colnr_T)width2 / 2))) {
       curwin->w_cursor.col--;
     }
   }
 
   if (atend) {
-    curwin->w_curswant = MAXCOL;            // stick in the last column
+    curwin->w_curswant = MAXCOL;  // stick in the last column
   }
   adjust_skipcol();
 
@@ -2667,7 +2647,7 @@ static bool nv_z_get_count(cmdarg_T *cap, int *nchar_arg)
 
   while (true) {
     no_mapping++;
-    allow_keys++;         // no mapping for nchar, but allow key codes
+    allow_keys++;  // no mapping for nchar, but allow key codes
     nchar = plain_vgetc();
     LANGMAP_ADJUST(nchar, true);
     no_mapping--;
@@ -2684,10 +2664,7 @@ static bool nv_z_get_count(cmdarg_T *cap, int *nchar_arg)
     } else if (nchar == CAR) {
       win_setheight(n);
       break;
-    } else if (nchar == 'l'
-               || nchar == 'h'
-               || nchar == K_LEFT
-               || nchar == K_RIGHT) {
+    } else if (nchar == 'l' || nchar == 'h' || nchar == K_LEFT || nchar == K_RIGHT) {
       cap->count1 = n ? n * cap->count1 : cap->count1;
       *nchar_arg = nchar;
       return true;
@@ -2711,7 +2688,7 @@ static int nv_zg_zw(cmdarg_T *cap, int nchar)
 
   if (nchar == 'u') {
     no_mapping++;
-    allow_keys++;               // no mapping for nchar, but allow key codes
+    allow_keys++;  // no mapping for nchar, but allow key codes
     nchar = plain_vgetc();
     LANGMAP_ADJUST(nchar, true);
     no_mapping--;
@@ -2752,10 +2729,8 @@ static int nv_zg_zw(cmdarg_T *cap, int nchar)
     return FAIL;
   }
   assert(len <= INT_MAX);
-  spell_add_word(ptr, (int)len,
-                 nchar == 'w' || nchar == 'W' ? SPELL_ADD_BAD : SPELL_ADD_GOOD,
-                 (nchar == 'G' || nchar == 'W') ? 0 : cap->count1,
-                 undo);
+  spell_add_word(ptr, (int)len, nchar == 'w' || nchar == 'W' ? SPELL_ADD_BAD : SPELL_ADD_GOOD,
+                 (nchar == 'G' || nchar == 'W') ? 0 : cap->count1, undo);
 
   return OK;
 }
@@ -2777,17 +2752,14 @@ static void nv_zet(cmdarg_T *cap)
   // "zf" and "zF" are always an operator, "zd", "zo", "zO", "zc"
   // and "zC" only in Visual mode.  "zj" and "zk" are motion
   // commands.
-  if (cap->nchar != 'f' && cap->nchar != 'F'
-      && !(VIsual_active && vim_strchr("dcCoO", cap->nchar))
-      && cap->nchar != 'j' && cap->nchar != 'k'
-      && checkclearop(cap->oap)) {
+  if (cap->nchar != 'f' && cap->nchar != 'F' && !(VIsual_active && vim_strchr("dcCoO", cap->nchar))
+      && cap->nchar != 'j' && cap->nchar != 'k' && checkclearop(cap->oap)) {
     return;
   }
 
   // For "z+", "z<CR>", "zt", "z.", "zz", "z^", "z-", "zb":
   // If line number given, set cursor.
-  if ((vim_strchr("+\r\nt.z^-b", nchar) != NULL)
-      && cap->count0
+  if ((vim_strchr("+\r\nt.z^-b", nchar) != NULL) && cap->count0
       && cap->count0 != curwin->w_cursor.lnum) {
     setpcmark();
     if (cap->count0 > curbuf->b_ml.ml_line_count) {
@@ -2831,9 +2803,9 @@ static void nv_zet(cmdarg_T *cap)
     break;
 
   // "z^", "z-" and "zb": put cursor at bottom of screen
-  case '^':     // Strange Vi behavior: <count>z^ finds line at top of window
-                // when <count> is at bottom of window, and puts that one at
-                // bottom of window.
+  case '^':  // Strange Vi behavior: <count>z^ finds line at top of window
+             // when <count> is at bottom of window, and puts that one at
+             // bottom of window.
     if (cap->count0 != 0) {
       scroll_cursor_bot(curwin, 0, true);
       curwin->w_cursor.lnum = curwin->w_topline;
@@ -2862,8 +2834,8 @@ static void nv_zet(cmdarg_T *cap)
   case 'h':
   case K_LEFT:
     if (!curwin->w_p_wrap) {
-      set_leftcol((colnr_T)cap->count1 > curwin->w_leftcol
-                  ? 0 : curwin->w_leftcol - (colnr_T)cap->count1);
+      set_leftcol((colnr_T)cap->count1 >
+                  curwin->w_leftcol ? 0 : curwin->w_leftcol - (colnr_T)cap->count1);
     }
     break;
 
@@ -2884,7 +2856,7 @@ static void nv_zet(cmdarg_T *cap)
   case 's':
     if (!curwin->w_p_wrap) {
       if (hasFolding(curwin, curwin->w_cursor.lnum, NULL, NULL)) {
-        col = 0;                        // like the cursor is in col 0
+        col = 0;  // like the cursor is in col 0
       } else {
         getvcol(curwin, &curwin->w_cursor, &col, NULL, NULL);
       }
@@ -2904,7 +2876,7 @@ static void nv_zet(cmdarg_T *cap)
   case 'e':
     if (!curwin->w_p_wrap) {
       if (hasFolding(curwin, curwin->w_cursor.lnum, NULL, NULL)) {
-        col = 0;                        // like the cursor is in col 0
+        col = 0;  // like the cursor is in col 0
       } else {
         getvcol(curwin, &curwin->w_cursor, NULL, NULL, &col);
       }
@@ -2960,8 +2932,7 @@ static void nv_zet(cmdarg_T *cap)
       if (VIsual_active) {
         nv_operator(cap);
       } else {
-        deleteFold(curwin, curwin->w_cursor.lnum,
-                   curwin->w_cursor.lnum, nchar == 'D', false);
+        deleteFold(curwin, curwin->w_cursor.lnum, curwin->w_cursor.lnum, nchar == 'D', false);
       }
     }
     break;
@@ -3059,16 +3030,16 @@ static void nv_zet(cmdarg_T *cap)
   // "zx": re-apply 'foldlevel' and open folds at the cursor
   case 'x':
     curwin->w_p_fen = true;
-    curwin->w_foldinvalid = true;               // recompute folds
-    newFoldLevel();                             // update right now
+    curwin->w_foldinvalid = true;  // recompute folds
+    newFoldLevel();                // update right now
     foldOpenCursor();
     break;
 
   // "zX": undo manual opens/closes, re-apply 'foldlevel'
   case 'X':
     curwin->w_p_fen = true;
-    curwin->w_foldinvalid = true;               // recompute folds
-    old_fdl = -1;                               // force an update
+    curwin->w_foldinvalid = true;  // recompute folds
+    old_fdl = -1;                  // force an update
     break;
 
   // "zm": fold more
@@ -3077,14 +3048,14 @@ static void nv_zet(cmdarg_T *cap)
       curwin->w_p_fdl -= cap->count1;
       curwin->w_p_fdl = MAX(curwin->w_p_fdl, 0);
     }
-    old_fdl = -1;                       // force an update
+    old_fdl = -1;  // force an update
     curwin->w_p_fen = true;
     break;
 
   // "zM": close all folds
   case 'M':
     curwin->w_p_fdl = 0;
-    old_fdl = -1;                       // force an update
+    old_fdl = -1;  // force an update
     curwin->w_p_fen = true;
     break;
 
@@ -3097,30 +3068,29 @@ static void nv_zet(cmdarg_T *cap)
     }
     break;
 
-  case 'R':     //  "zR": open all folds
+  case 'R':  //  "zR": open all folds
     curwin->w_p_fdl = getDeepestNesting(curwin);
-    old_fdl = -1;                       // force an update
+    old_fdl = -1;  // force an update
     break;
 
-  case 'j':     // "zj" move to next fold downwards
-  case 'k':     // "zk" move to next fold upwards
-    if (foldMoveTo(true, nchar == 'j' ? FORWARD : BACKWARD,
-                   cap->count1) == false) {
+  case 'j':  // "zj" move to next fold downwards
+  case 'k':  // "zk" move to next fold upwards
+    if (foldMoveTo(true, nchar == 'j' ? FORWARD : BACKWARD, cap->count1) == false) {
       clearopbeep(cap->oap);
     }
     break;
 
-  case 'u':     // "zug" and "zuw": undo "zg" and "zw"
-  case 'g':     // "zg": add good word to word list
-  case 'w':     // "zw": add wrong word to word list
-  case 'G':     // "zG": add good word to temp word list
-  case 'W':     // "zW": add wrong word to temp word list
+  case 'u':  // "zug" and "zuw": undo "zg" and "zw"
+  case 'g':  // "zg": add good word to word list
+  case 'w':  // "zw": add wrong word to word list
+  case 'G':  // "zG": add good word to temp word list
+  case 'W':  // "zW": add wrong word to temp word list
     if (nv_zg_zw(cap, nchar) == FAIL) {
       return;
     }
     break;
 
-  case '=':     // "z=": suggestions for a badly spelled word
+  case '=':  // "z=": suggestions for a badly spelled word
     if (!checkclearop(cap->oap)) {
       spell_suggest(cap->count0);
     }
@@ -3210,8 +3180,7 @@ static void nv_colon(cmdarg_T *cap)
     clearop(cap->oap);
   } else if (cap->oap->op_type != OP_NOP
              && (cap->oap->start.lnum > curbuf->b_ml.ml_line_count
-                 || cap->oap->start.col > ml_get_len(cap->oap->start.lnum)
-                 || did_emsg)) {
+                 || cap->oap->start.col > ml_get_len(cap->oap->start.lnum) || did_emsg)) {
     // The start of the operator has become invalid by the Ex command.
     clearopbeep(cap->oap);
   }
@@ -3234,7 +3203,7 @@ static void nv_ctrlg(cmdarg_T *cap)
 static void nv_ctrlh(cmdarg_T *cap)
 {
   if (VIsual_active && VIsual_select) {
-    cap->cmdchar = 'x';         // BS key behaves like 'x' in Select mode
+    cap->cmdchar = 'x';  // BS key behaves like 'x' in Select mode
     v_visop(cap);
   } else {
     nv_left(cap);
@@ -3264,7 +3233,7 @@ static void nv_ctrlo(cmdarg_T *cap)
     VIsual_select = false;
     may_trigger_modechanged();
     showmode();
-    restart_VIsual_select = 2;          // restart Select mode later
+    restart_VIsual_select = 2;  // restart Select mode later
   } else {
     cap->count1 = -cap->count1;
     nv_pcmark(cap);
@@ -3276,8 +3245,7 @@ static void nv_ctrlo(cmdarg_T *cap)
 static void nv_hat(cmdarg_T *cap)
 {
   if (!checkclearopq(cap->oap)) {
-    buflist_getfile(cap->count0, 0,
-                    GETF_SETMARK|GETF_ALT, false);
+    buflist_getfile(cap->count0, 0, GETF_SETMARK | GETF_ALT, false);
   }
 }
 
@@ -3345,8 +3313,8 @@ static size_t nv_K_getcmd(cmdarg_T *cap, char *kp, bool kp_help, bool kp_ex, cha
     // 'keywordprg' is an ex command
     *buflen = (size_t)snprintf(buf, bufsize, "%s ", kp);
     if (cap->count0 != 0) {  // Send the count to the ex command.
-      *buflen += (size_t)snprintf(buf + *buflen, bufsize - *buflen,
-                                  "%" PRId64 " ", (int64_t)cap->count0);
+      *buflen
+        += (size_t)snprintf(buf + *buflen, bufsize - *buflen, "%" PRId64 " ", (int64_t)cap->count0);
     }
     return n;
   }
@@ -3383,8 +3351,8 @@ static size_t nv_K_getcmd(cmdarg_T *cap, char *kp, bool kp_help, bool kp_ex, cha
     *buflen += (size_t)snprintf(buf + *buflen, bufsize - *buflen, "%s ", kp);
   }
   if (cap->count0 != 0 && (isman || isman_s)) {
-    *buflen += (size_t)snprintf(buf + *buflen, bufsize - *buflen,
-                                "%" PRId64 " ", (int64_t)cap->count0);
+    *buflen
+      += (size_t)snprintf(buf + *buflen, bufsize - *buflen, "%" PRId64 " ", (int64_t)cap->count0);
   }
 
   *ptr_arg = ptr;
@@ -3401,12 +3369,12 @@ static void nv_ident(cmdarg_T *cap)
 {
   char *ptr = NULL;
   char *p;
-  size_t n = 0;                 // init for GCC
+  size_t n = 0;  // init for GCC
   int cmdchar;
-  bool g_cmd;                   // "g" command
+  bool g_cmd;  // "g" command
   bool tag_cmd = false;
 
-  if (cap->cmdchar == 'g') {    // "g*", "g#", "g]" and "gCTRL-]"
+  if (cap->cmdchar == 'g') {  // "g*", "g#", "g]" and "gCTRL-]"
     cmdchar = cap->nchar;
     g_cmd = true;
   } else {
@@ -3414,7 +3382,7 @@ static void nv_ident(cmdarg_T *cap)
     g_cmd = false;
   }
 
-  if (cmdchar == POUND) {       // the pound sign, '#' for English keyboards
+  if (cmdchar == POUND) {  // the pound sign, '#' for English keyboards
     cmdchar = '#';
   }
 
@@ -3431,11 +3399,12 @@ static void nv_ident(cmdarg_T *cap)
   }
 
   int ident_offset = 0;
-  if (ptr == NULL && (n = find_ident_under_cursor(&ptr,
-                                                  ((cmdchar == '*'
-                                                    || cmdchar == '#')
-                                                   ? FIND_IDENT|FIND_STRING
-                                                   : FIND_IDENT), &ident_offset)) == 0) {
+  if (ptr == NULL
+      && (n = find_ident_under_cursor(&ptr,
+                                      ((cmdchar == '*'
+                                        || cmdchar == '#') ? FIND_IDENT | FIND_STRING : FIND_IDENT),
+                                      &ident_offset))
+      == 0) {
     clearop(cap->oap);
     return;
   }
@@ -3447,7 +3416,7 @@ static void nv_ident(cmdarg_T *cap)
   bool kp_helpbang = strequal(kp, ":help!");
   bool kp_help = kp_helpbang || *kp == NUL || strequal(kp, ":he") || strequal(kp, ":help");
   if (kp_help && !kp_helpbang && *skipwhite(ptr) == NUL) {
-    emsg(_(e_noident));   // found white space only
+    emsg(_(e_noident));  // found white space only
     return;
   }
   bool kp_ex = (*kp == ':');  // 'keywordprg' is an ex command
@@ -3470,7 +3439,7 @@ static void nv_ident(cmdarg_T *cap)
       STRCPY(buf, "\\<");
       buflen = STRLEN_LITERAL("\\<");
     }
-    no_smartcase = true;                // don't use 'smartcase' now
+    no_smartcase = true;  // don't use 'smartcase' now
     break;
 
   case 'K':
@@ -3739,8 +3708,7 @@ static void nv_right(cmdarg_T *cap)
   }
 
   for (n = cap->count1; n > 0; n--) {
-    if ((!past_line && oneright() == false)
-        || (past_line && *get_cursor_pos_ptr() == NUL)) {
+    if ((!past_line && oneright() == false) || (past_line && *get_cursor_pos_ptr() == NUL)) {
       //    <Space> wraps to next line if 'whichwrap' has 's'.
       //        'l' wraps to next line if 'whichwrap' has 'l'.
       // CURS_RIGHT wraps to next line if 'whichwrap' has '>'.
@@ -3751,8 +3719,7 @@ static void nv_right(cmdarg_T *cap)
         // When deleting we also count the NL as a character.
         // Set cap->oap->inclusive when last char in the line is
         // included, move to next line after that
-        if (cap->oap->op_type != OP_NOP
-            && !cap->oap->inclusive
+        if (cap->oap->op_type != OP_NOP && !cap->oap->inclusive
             && !LINEEMPTY(curwin->w_cursor.lnum)) {
           cap->oap->inclusive = true;
         } else {
@@ -3784,8 +3751,7 @@ static void nv_right(cmdarg_T *cap)
       }
     }
   }
-  if (n != cap->count1 && (fdo_flags & kOptFdoFlagHor) && KeyTyped
-      && cap->oap->op_type == OP_NOP) {
+  if (n != cap->count1 && (fdo_flags & kOptFdoFlagHor) && KeyTyped && cap->oap->op_type == OP_NOP) {
     foldOpenCursor();
   }
 }
@@ -3813,8 +3779,7 @@ static void nv_left(cmdarg_T *cap)
       // <BS> and <Del> wrap to previous line if 'whichwrap' has 'b'.
       //                 'h' wraps to previous line if 'whichwrap' has 'h'.
       //           CURS_LEFT wraps to previous line if 'whichwrap' has '<'.
-      if ((((cap->cmdchar == K_BS || cap->cmdchar == Ctrl_H)
-            && vim_strchr(p_ww, 'b') != NULL)
+      if ((((cap->cmdchar == K_BS || cap->cmdchar == Ctrl_H) && vim_strchr(p_ww, 'b') != NULL)
            || (cap->cmdchar == 'h' && vim_strchr(p_ww, 'h') != NULL)
            || (cap->cmdchar == K_LEFT && vim_strchr(p_ww, '<') != NULL))
           && curwin->w_cursor.lnum > 1) {
@@ -3843,8 +3808,7 @@ static void nv_left(cmdarg_T *cap)
       break;
     }
   }
-  if (n != cap->count1 && (fdo_flags & kOptFdoFlagHor) && KeyTyped
-      && cap->oap->op_type == OP_NOP) {
+  if (n != cap->count1 && (fdo_flags & kOptFdoFlagHor) && KeyTyped && cap->oap->op_type == OP_NOP) {
     foldOpenCursor();
   }
 }
@@ -3922,8 +3886,7 @@ static void nv_gotofile(cmdarg_T *cap)
       autowrite(curbuf, false);
     }
     setpcmark();
-    if (do_ecmd(0, ptr, NULL, NULL, ECMD_LAST,
-                buf_hide(curbuf) ? ECMD_HIDE : 0, curwin) == OK
+    if (do_ecmd(0, ptr, NULL, NULL, ECMD_LAST, buf_hide(curbuf) ? ECMD_HIDE : 0, curwin) == OK
         && cap->nchar == 'F' && lnum >= 0) {
       curwin->w_cursor.lnum = lnum;
       check_cursor_lnum(curwin);
@@ -3941,7 +3904,7 @@ static void nv_end(cmdarg_T *cap)
   if (cap->arg || (mod_mask & MOD_MASK_CTRL)) {  // CTRL-END = goto last line
     cap->arg = true;
     nv_goto(cap);
-    cap->count1 = 1;                    // to end of current line
+    cap->count1 = 1;  // to end of current line
   }
   nv_dollar(cap);
 }
@@ -3954,12 +3917,10 @@ static void nv_dollar(cmdarg_T *cap)
   // In virtual mode when off the edge of a line and an operator
   // is pending (whew!) keep the cursor where it is.
   // Otherwise, send it to the end of the line.
-  if (!virtual_active(curwin) || gchar_cursor() != NUL
-      || cap->oap->op_type == OP_NOP) {
-    curwin->w_curswant = MAXCOL;        // so we stay at the end
+  if (!virtual_active(curwin) || gchar_cursor() != NUL || cap->oap->op_type == OP_NOP) {
+    curwin->w_curswant = MAXCOL;  // so we stay at the end
   }
-  if (cursor_down(cap->count1 - 1,
-                  cap->oap->op_type == OP_NOP) == false) {
+  if (cursor_down(cap->count1 - 1, cap->oap->op_type == OP_NOP) == false) {
     clearopbeep(cap->oap);
   } else if ((fdo_flags & kOptFdoFlagHor) && KeyTyped && cap->oap->op_type == OP_NOP) {
     foldOpenCursor();
@@ -3991,8 +3952,7 @@ static void nv_search(cmdarg_T *cap)
   }
 
   normal_search(cap, cap->cmdchar, cap->searchbuf, strlen(cap->searchbuf),
-                (cap->arg || !equalpos(save_cursor, curwin->w_cursor))
-                ? 0 : SEARCH_MARK, NULL);
+                (cap->arg || !equalpos(save_cursor, curwin->w_cursor)) ? 0 : SEARCH_MARK, NULL);
 }
 
 /// Handle "N" and "n" commands.
@@ -4013,8 +3973,7 @@ static void nv_next(cmdarg_T *cap)
   }
 
   // Redraw the window to refresh the highlighted matches.
-  if (i > 0 && p_hls && !no_hlsearch
-      && win_hl_attr(curwin, HLF_LC) != win_hl_attr(curwin, HLF_L)) {
+  if (i > 0 && p_hls && !no_hlsearch && win_hl_attr(curwin, HLF_LC) != win_hl_attr(curwin, HLF_L)) {
     redraw_later(curwin, UPD_SOME_VALID);
   }
 }
@@ -4074,8 +4033,7 @@ static void nv_csearch(cmdarg_T *cap)
   bool cursor_dec = false;
 
   // If adjusted cursor position previously, unadjust it.
-  if (*p_sel == 'e' && VIsual_active && VIsual_mode == 'v'
-      && VIsual_select_exclu_adj) {
+  if (*p_sel == 'e' && VIsual_active && VIsual_mode == 'v' && VIsual_select_exclu_adj) {
     unadjust_for_sel();
     cursor_dec = true;
   }
@@ -4138,14 +4096,14 @@ static void nv_bracket_block(cmdarg_T *cap, const pos_T *old_pos)
     n = cap->count1;
   }
   for (; n > 0; n--) {
-    if ((pos = findmatchlimit(cap->oap, findc,
-                              (cap->cmdchar == '[') ? FM_BACKWARD : FM_FORWARD, 0)) == NULL) {
-      if (new_pos.lnum == 0) {        // nothing found
+    if ((pos = findmatchlimit(cap->oap, findc, (cap->cmdchar == '[') ? FM_BACKWARD : FM_FORWARD, 0))
+        == NULL) {
+      if (new_pos.lnum == 0) {  // nothing found
         if (cap->nchar != 'm' && cap->nchar != 'M') {
           clearopbeep(cap->oap);
         }
       } else {
-        pos = &new_pos;               // use last one found
+        pos = &new_pos;  // use last one found
       }
       break;
     }
@@ -4199,8 +4157,8 @@ static void nv_bracket_block(cmdarg_T *cap, const pos_T *old_pos)
             new_pos = curwin->w_cursor;
             pos = &new_pos;
           } else if ((pos = findmatchlimit(cap->oap, findc,
-                                           (cap->cmdchar == '[') ? FM_BACKWARD : FM_FORWARD,
-                                           0)) == NULL) {
+                                           (cap->cmdchar == '[') ? FM_BACKWARD : FM_FORWARD, 0))
+                     == NULL) {
             // found start/end of other method: go to match
             n = 0;
           } else {
@@ -4220,8 +4178,7 @@ static void nv_bracket_block(cmdarg_T *cap, const pos_T *old_pos)
     setpcmark();
     curwin->w_cursor = *pos;
     curwin->w_set_curswant = true;
-    if ((fdo_flags & kOptFdoFlagBlock) && KeyTyped
-        && cap->oap->op_type == OP_NOP) {
+    if ((fdo_flags & kOptFdoFlagBlock) && KeyTyped && cap->oap->op_type == OP_NOP) {
       foldOpenCursor();
     }
   }
@@ -4236,8 +4193,8 @@ static void nv_brackets(cmdarg_T *cap)
 
   cap->oap->motion_type = kMTCharWise;
   cap->oap->inclusive = false;
-  pos_T old_pos = curwin->w_cursor;         // cursor position before command
-  curwin->w_cursor.coladd = 0;              // TODO(Unknown): don't do this for an error.
+  pos_T old_pos = curwin->w_cursor;  // cursor position before command
+  curwin->w_cursor.coladd = 0;       // TODO(Unknown): don't do this for an error.
 
   // "[f" or "]f" : Edit file under the cursor (same as "gf")
   if (cap->nchar == 'f') {
@@ -4258,20 +4215,14 @@ static void nv_brackets(cmdarg_T *cap)
     } else {
       // Make a copy, if the line was changed it will be freed.
       ptr = xmemdupz(ptr, len);
-      find_pattern_in_path(ptr, 0, len, true,
-                           cap->count0 == 0 ? !isupper(cap->nchar) : false,
-                           (((cap->nchar & 0xf) == ('d' & 0xf))
-                            ? FIND_DEFINE
-                            : FIND_ANY),
+      find_pattern_in_path(ptr, 0, len, true, cap->count0 == 0 ? !isupper(cap->nchar) : false,
+                           (((cap->nchar & 0xf) == ('d' & 0xf)) ? FIND_DEFINE : FIND_ANY),
                            cap->count1,
                            (isupper(cap->nchar) ? ACTION_SHOW_ALL
                                                 : islower(cap->nchar) ? ACTION_SHOW
                                                                       : ACTION_GOTO),
-                           (cap->cmdchar == ']'
-                            ? curwin->w_cursor.lnum + 1
-                            : 1),
-                           MAXLNUM,
-                           false, false);
+                           (cap->cmdchar == ']' ? curwin->w_cursor.lnum + 1 : 1), MAXLNUM, false,
+                           false);
       xfree(ptr);
       curwin->w_set_curswant = true;
     }
@@ -4285,16 +4236,15 @@ static void nv_brackets(cmdarg_T *cap)
     nv_bracket_block(cap, &old_pos);
   } else if (cap->nchar == '[' || cap->nchar == ']') {
     // "[[", "[]", "]]" and "][": move to start or end of function
-    if (cap->nchar == cap->cmdchar) {               // "]]" or "[["
+    if (cap->nchar == cap->cmdchar) {  // "]]" or "[["
       flag = '{';
     } else {
-      flag = '}';                   // "][" or "[]"
+      flag = '}';  // "][" or "[]"
     }
     curwin->w_set_curswant = true;
     // Imitate strange Vi behaviour: When using "]]" with an operator we also stop at '}'.
     if (!findpar(&cap->oap->inclusive, cap->arg, cap->count1, flag,
-                 (cap->oap->op_type != OP_NOP
-                  && cap->arg == FORWARD && flag == '{'))) {
+                 (cap->oap->op_type != OP_NOP && cap->arg == FORWARD && flag == '{'))) {
       clearopbeep(cap->oap);
     } else {
       if (cap->oap->op_type == OP_NOP) {
@@ -4314,8 +4264,7 @@ static void nv_brackets(cmdarg_T *cap)
     fmark_T *prev_fm;
     for (n = cap->count1; n > 0; n--) {
       prev_fm = fm;
-      fm = getnextmark(&fm->mark, cap->cmdchar == '[' ? BACKWARD : FORWARD,
-                       cap->nchar == '\'');
+      fm = getnextmark(&fm->mark, cap->cmdchar == '[' ? BACKWARD : FORWARD, cap->nchar == '\'');
       if (fm == NULL) {
         break;
       }
@@ -4329,19 +4278,16 @@ static void nv_brackets(cmdarg_T *cap)
   } else if (cap->nchar >= K_RIGHTRELEASE && cap->nchar <= K_LEFTMOUSE) {
     // [ or ] followed by a middle mouse click: put selected text with
     // indent adjustment.  Any other button just does as usual.
-    do_mouse(cap->oap, cap->nchar,
-             (cap->cmdchar == ']') ? FORWARD : BACKWARD,
-             cap->count1, PUT_FIXINDENT);
+    do_mouse(cap->oap, cap->nchar, (cap->cmdchar == ']') ? FORWARD : BACKWARD, cap->count1,
+             PUT_FIXINDENT);
   } else if (cap->nchar == 'z') {
     // "[z" and "]z": move to start or end of open fold.
-    if (foldMoveTo(false, cap->cmdchar == ']' ? FORWARD : BACKWARD,
-                   cap->count1) == false) {
+    if (foldMoveTo(false, cap->cmdchar == ']' ? FORWARD : BACKWARD, cap->count1) == false) {
       clearopbeep(cap->oap);
     }
   } else if (cap->nchar == 'c') {
     // "[c" and "]c": move to next or previous diff-change.
-    if (diff_move_to(cap->cmdchar == ']' ? FORWARD : BACKWARD,
-                     cap->count1) == false) {
+    if (diff_move_to(cap->cmdchar == ']' ? FORWARD : BACKWARD, cap->count1) == false) {
       clearopbeep(cap->oap);
     }
   } else if (cap->nchar == 'r' || cap->nchar == 's' || cap->nchar == 'S') {
@@ -4349,10 +4295,11 @@ static void nv_brackets(cmdarg_T *cap)
     setpcmark();
     for (n = 0; n < cap->count1; n++) {
       if (spell_move_to(curwin, cap->cmdchar == ']' ? FORWARD : BACKWARD,
-                        cap->nchar == 's'
-                        ? SMT_ALL
-                        : cap->nchar == 'r' ? SMT_RARE : SMT_BAD,
-                        false, NULL) == 0) {
+                        cap->nchar == 's' ? SMT_ALL
+                                          : cap->nchar == 'r' ? SMT_RARE
+                                                              : SMT_BAD,
+                        false, NULL)
+          == 0) {
         clearopbeep(cap->oap);
         break;
       }
@@ -4384,11 +4331,9 @@ static void nv_percent(cmdarg_T *cap)
       // overflow on 32-bits, so use a formula with less accuracy
       // to avoid overflows.
       if (curbuf->b_ml.ml_line_count >= 21474836) {
-        curwin->w_cursor.lnum = (curbuf->b_ml.ml_line_count + 99)
-                                / 100 * cap->count0;
+        curwin->w_cursor.lnum = (curbuf->b_ml.ml_line_count + 99) / 100 * cap->count0;
       } else {
-        curwin->w_cursor.lnum = (curbuf->b_ml.ml_line_count *
-                                 cap->count0 + 99) / 100;
+        curwin->w_cursor.lnum = (curbuf->b_ml.ml_line_count * cap->count0 + 99) / 100;
       }
       curwin->w_cursor.lnum = MIN(MAX(curwin->w_cursor.lnum, 1), curbuf->b_ml.ml_line_count);
 
@@ -4408,10 +4353,8 @@ static void nv_percent(cmdarg_T *cap)
       adjust_for_sel(cap);
     }
   }
-  if (cap->oap->op_type == OP_NOP
-      && lnum != curwin->w_cursor.lnum
-      && (fdo_flags & kOptFdoFlagPercent)
-      && KeyTyped) {
+  if (cap->oap->op_type == OP_NOP && lnum != curwin->w_cursor.lnum
+      && (fdo_flags & kOptFdoFlagPercent) && KeyTyped) {
     foldOpenCursor();
   }
 }
@@ -4473,8 +4416,7 @@ static void nv_findpar(cmdarg_T *cap)
 /// "u" command: Undo or make lower case.
 static void nv_undo(cmdarg_T *cap)
 {
-  if (cap->oap->op_type == OP_LOWER
-      || VIsual_active) {
+  if (cap->oap->op_type == OP_LOWER || VIsual_active) {
     // translate "<Visual>u" to "<Visual>gu" and "guu" to "gugu"
     cap->cmdchar = 'g';
     cap->nchar = 'u';
@@ -4590,7 +4532,7 @@ static void nv_replace(cmdarg_T *cap)
     // Insert the newline with an insert command, takes care of
     // autoindent.      The insert command depends on being on the last
     // character of a line or not.
-    del_chars(cap->count1, false);        // delete the characters
+    del_chars(cap->count1, false);  // delete the characters
     stuffcharReadbuff('\r');
     stuffcharReadbuff(ESC);
 
@@ -4614,8 +4556,7 @@ static void nv_replace(cmdarg_T *cap)
     for (int n = cap->count1; n > 0; n--) {
       State = MODE_REPLACE;
       if (cap->nchar == Ctrl_E || cap->nchar == Ctrl_Y) {
-        int c = ins_copychar(curwin->w_cursor.lnum
-                             + (cap->nchar == Ctrl_Y ? -1 : 1));
+        int c = ins_copychar(curwin->w_cursor.lnum + (cap->nchar == Ctrl_Y ? -1 : 1));
         if (c != NUL) {
           ins_char(c);
         } else {
@@ -4631,7 +4572,7 @@ static void nv_replace(cmdarg_T *cap)
       }
       State = old_State;
     }
-    curwin->w_cursor.col--;         // cursor on the last replaced char
+    curwin->w_cursor.col--;  // cursor on the last replaced char
     // if the character on the left of the current cursor is a multi-byte
     // character, move two characters left
     mb_adjust_cursor();
@@ -4665,9 +4606,7 @@ static void v_swap_corners(int cmdchar)
     }
     coladvance(curwin, curwin->w_curswant);
     if (curwin->w_cursor.col == old_cursor.col
-        && (!virtual_active(curwin)
-            || curwin->w_cursor.coladd ==
-            old_cursor.coladd)) {
+        && (!virtual_active(curwin) || curwin->w_cursor.coladd == old_cursor.coladd)) {
       curwin->w_cursor.lnum = VIsual.lnum;
       if (old_cursor.lnum <= VIsual.lnum && *p_sel == 'e') {
         right++;
@@ -4690,10 +4629,10 @@ static void v_swap_corners(int cmdchar)
 /// "R" (cap->arg is false) and "gR" (cap->arg is true).
 static void nv_Replace(cmdarg_T *cap)
 {
-  if (VIsual_active) {          // "R" is replace lines
+  if (VIsual_active) {  // "R" is replace lines
     cap->cmdchar = 'c';
     cap->nchar = NUL;
-    VIsual_mode_orig = VIsual_mode;     // remember original area for gv
+    VIsual_mode_orig = VIsual_mode;  // remember original area for gv
     VIsual_mode = 'V';
     nv_operator(cap);
     return;
@@ -4719,7 +4658,7 @@ static void nv_vreplace(cmdarg_T *cap)
   if (VIsual_active) {
     cap->cmdchar = 'r';
     cap->nchar = cap->extra_char;
-    nv_replace(cap);            // Do same as "r" in Visual mode for now
+    nv_replace(cap);  // Do same as "r" in Visual mode for now
     return;
   }
 
@@ -4773,8 +4712,7 @@ static void n_swapchar(cmdarg_T *cap)
     did_change |= swapchar(cap->oap->op_type, &curwin->w_cursor);
     inc_cursor();
     if (gchar_cursor() == NUL) {
-      if (vim_strchr(p_ww, '~') != NULL
-          && curwin->w_cursor.lnum < curbuf->b_ml.ml_line_count) {
+      if (vim_strchr(p_ww, '~') != NULL && curwin->w_cursor.lnum < curbuf->b_ml.ml_line_count) {
         curwin->w_cursor.lnum++;
         curwin->w_cursor.col = 0;
         if (n > 1) {
@@ -4792,8 +4730,7 @@ static void n_swapchar(cmdarg_T *cap)
   check_cursor(curwin);
   curwin->w_set_curswant = true;
   if (did_change) {
-    changed_lines(curbuf, startpos.lnum, startpos.col, curwin->w_cursor.lnum + 1,
-                  0, true);
+    changed_lines(curbuf, startpos.lnum, startpos.col, curwin->w_cursor.lnum + 1, 0, true);
     curbuf->b_op_start = startpos;
     curbuf->b_op_end = curwin->w_cursor;
     if (curbuf->b_op_end.col > 0) {
@@ -4868,7 +4805,7 @@ static void nv_subst(cmdarg_T *cap)
 static void nv_abbrev(cmdarg_T *cap)
 {
   if (cap->cmdchar == K_DEL || cap->cmdchar == K_KDEL) {
-    cap->cmdchar = 'x';                 // DEL key behaves like 'x'
+    cap->cmdchar = 'x';  // DEL key behaves like 'x'
   }
   // in Visual mode these commands are operators
   if (VIsual_active) {
@@ -4881,8 +4818,7 @@ static void nv_abbrev(cmdarg_T *cap)
 /// Translate a command into another command.
 static void nv_optrans(cmdarg_T *cap)
 {
-  static const char *(ar[]) = { "dl", "dh", "d$", "c$", "cl", "cc", "yy",
-                                ":s\r" };
+  static const char *(ar[]) = { "dl", "dh", "d$", "c$", "cl", "cc", "yy", ":s\r" };
   static const char *str = "xXDCsSY&";
 
   if (!checkclearopq(cap->oap)) {
@@ -4904,7 +4840,7 @@ static void nv_gomark(cmdarg_T *cap)
     // When there is a pending operator, do not restore the view as this is usually unexpected.
     flags = 0;
   }
-  MarkMoveRes move_res = 0;  // Result from moving to the mark
+  MarkMoveRes move_res = 0;            // Result from moving to the mark
   const bool old_KeyTyped = KeyTyped;  // getting file may reset it
 
   if (cap->cmdchar == 'g') {
@@ -4925,11 +4861,9 @@ static void nv_gomark(cmdarg_T *cap)
     curwin->w_cursor.coladd = 0;
   }
 
-  if (cap->oap->op_type == OP_NOP
-      && move_res & kMarkMoveSuccess
+  if (cap->oap->op_type == OP_NOP && move_res & kMarkMoveSuccess
       && (move_res & kMarkSwitchedBuf || move_res & kMarkChangedCursor)
-      && (fdo_flags & kOptFdoFlagMark)
-      && old_KeyTyped) {
+      && (fdo_flags & kOptFdoFlagMark) && old_KeyTyped) {
     foldOpenCursor();
   }
 }
@@ -4940,7 +4874,7 @@ static void nv_pcmark(cmdarg_T *cap)
 {
   fmark_T *fm = NULL;
   MarkMove flags = jop_flags & kOptJopFlagView ? kMarkSetView : 0;  // flags for moving to the mark
-  MarkMoveRes move_res = 0;  // Result from moving to the mark
+  MarkMoveRes move_res = 0;            // Result from moving to the mark
   const bool old_KeyTyped = KeyTyped;  // getting file may reset it.
 
   if (checkclearopq(cap->oap)) {
@@ -4976,10 +4910,8 @@ static void nv_pcmark(cmdarg_T *cap)
   } else {
     clearopbeep(cap->oap);
   }
-  if (cap->oap->op_type == OP_NOP
-      && (move_res & kMarkSwitchedBuf || move_res & kMarkChangedLine)
-      && (fdo_flags & kOptFdoFlagMark)
-      && old_KeyTyped) {
+  if (cap->oap->op_type == OP_NOP && (move_res & kMarkSwitchedBuf || move_res & kMarkChangedLine)
+      && (fdo_flags & kOptFdoFlagMark) && old_KeyTyped) {
     foldOpenCursor();
   }
 }
@@ -4995,7 +4927,7 @@ static void nv_regname(cmdarg_T *cap)
   }
   if (cap->nchar != NUL && valid_yank_reg(cap->nchar, false)) {
     cap->oap->regname = cap->nchar;
-    cap->opcount = cap->count0;         // remember count before '"'
+    cap->opcount = cap->count0;  // remember count before '"'
     set_reg_var(cap->oap->regname);
   } else {
     clearopbeep(cap->oap);
@@ -5016,22 +4948,22 @@ static void nv_visual(cmdarg_T *cap)
   // charwise, linewise, or blockwise.
   if (cap->oap->op_type != OP_NOP) {
     motion_force = cap->oap->motion_force = cap->cmdchar;
-    finish_op = false;          // operator doesn't finish now but later
+    finish_op = false;  // operator doesn't finish now but later
     return;
   }
 
   VIsual_select = cap->arg;
-  if (VIsual_active) {      // change Visual mode
-    if (VIsual_mode == cap->cmdchar) {      // stop visual mode
+  if (VIsual_active) {                  // change Visual mode
+    if (VIsual_mode == cap->cmdchar) {  // stop visual mode
       end_visual_mode();
-    } else {                                  // toggle char/block mode
-                                              //           or char/line mode
+    } else {  // toggle char/block mode
+              //           or char/line mode
       VIsual_mode = cap->cmdchar;
       showmode();
       may_trigger_modechanged();
     }
     redraw_curbuf_later(UPD_INVERTED);  // update the inversion
-  } else {                // start Visual mode
+  } else {                              // start Visual mode
     if (cap->count0 > 0 && resel_VIsual_mode != NUL) {
       // use previously selected part
       VIsual = curwin->w_cursor;
@@ -5044,7 +4976,7 @@ static void nv_visual(cmdarg_T *cap)
       }
       setmouse();
       if (p_smd && msg_silent == 0) {
-        redraw_cmdline = true;              // show visual mode later
+        redraw_cmdline = true;  // show visual mode later
       }
       // For V and ^V, we multiply the number of lines even if there
       // was only one -- webb
@@ -5092,7 +5024,7 @@ static void nv_visual(cmdarg_T *cap)
       }
       n_start_visual_mode(cap->cmdchar);
       if (VIsual_mode != 'V' && *p_sel == 'e') {
-        cap->count1++;          // include one more char
+        cap->count1++;  // include one more char
       } else {
         VIsual_select_exclu_adj = false;
       }
@@ -5120,8 +5052,7 @@ void start_selection(void)
 /// When "c" is 'o' (checking for "mouse") then also when mapped.
 void may_start_select(int c)
 {
-  VIsual_select = (c == 'o' || (stuff_empty() && typebuf_typed()))
-                  && vim_strchr(p_slm, c) != NULL;
+  VIsual_select = (c == 'o' || (stuff_empty() && typebuf_typed())) && vim_strchr(p_slm, c) != NULL;
 }
 
 /// Start Visual mode "c".
@@ -5148,7 +5079,7 @@ static void n_start_visual_mode(int c)
   conceal_check_cursor_line();
 
   if (p_smd && msg_silent == 0) {
-    redraw_cmdline = true;      // show visual mode later
+    redraw_cmdline = true;  // show visual mode later
   }
   // Only need to redraw this line, unless still need to redraw an old
   // Visual area (when 'lazyredraw' is set).
@@ -5177,7 +5108,7 @@ static void nv_suspend(cmdarg_T *cap)
 {
   clearop(cap->oap);
   if (VIsual_active) {
-    end_visual_mode();                  // stop Visual mode
+    end_visual_mode();  // stop Visual mode
   }
   do_cmdline_cmd("st");
 }
@@ -5275,7 +5206,8 @@ void nv_g_home_m_cmd(cmdarg_T *cap)
   // to the left.
   if (cap->nchar == 'm') {
     i += (curwin->w_view_width - win_col_off(curwin)
-          + ((curwin->w_p_wrap && i > 0) ? win_col_off2(curwin) : 0)) / 2;
+          + ((curwin->w_p_wrap && i > 0) ? win_col_off2(curwin) : 0))
+         / 2;
   }
   coladvance(curwin, (colnr_T)i);
   if (flag) {
@@ -5331,7 +5263,7 @@ static void nv_g_dollar_cmd(cmdarg_T *cap)
   oap->motion_type = kMTCharWise;
   oap->inclusive = true;
   if (curwin->w_p_wrap && curwin->w_view_width != 0) {
-    curwin->w_curswant = MAXCOL;              // so we stay at the end
+    curwin->w_curswant = MAXCOL;  // so we stay at the end
     if (cap->count1 == 1) {
       int width1 = curwin->w_view_width - col_off;
       int width2 = width1 + win_col_off2(curwin);
@@ -5544,10 +5476,10 @@ static void nv_g_cmd(cmdarg_T *cap)
   case '*':
   case '#':
 #if POUND != '#'
-  case POUND:           // pound sign (sometimes equal to '#')
+  case POUND:  // pound sign (sometimes equal to '#')
 #endif
-  case Ctrl_RSB:                // :tag or :tselect for current identifier
-  case ']':                     // :tselect for current identifier
+  case Ctrl_RSB:  // :tag or :tselect for current identifier
+  case ']':       // :tselect for current identifier
     nv_ident(cap);
     break;
 
@@ -5725,10 +5657,9 @@ static void nv_g_cmd(cmdarg_T *cap)
     break;
 
   case '+':
-  case '-':   // "g+" and "g-": undo or redo along the timeline
+  case '-':  // "g+" and "g-": undo or redo along the timeline
     if (!checkclearopq(oap)) {
-      undo_time(cap->nchar == '-' ? -cap->count1 : cap->count1,
-                false, false, false);
+      undo_time(cap->nchar == '-' ? -cap->count1 : cap->count1, false, false, false);
     }
     break;
 
@@ -5747,20 +5678,17 @@ static void n_opencmd(cmdarg_T *cap)
 
   if (cap->cmdchar == 'O') {
     // Open above the first line of a folded sequence of lines
-    hasFolding(curwin, curwin->w_cursor.lnum,
-               &curwin->w_cursor.lnum, NULL);
+    hasFolding(curwin, curwin->w_cursor.lnum, &curwin->w_cursor.lnum, NULL);
   } else {
     // Open below the last line of a folded sequence of lines
-    hasFolding(curwin, curwin->w_cursor.lnum,
-               NULL, &curwin->w_cursor.lnum);
+    hasFolding(curwin, curwin->w_cursor.lnum, NULL, &curwin->w_cursor.lnum);
   }
   // trigger TextChangedI for the 'o/O' command
   curbuf->b_last_changedtick_i = buf_get_changedtick(curbuf);
   if (u_save(curwin->w_cursor.lnum - (cap->cmdchar == 'O' ? 1 : 0),
              curwin->w_cursor.lnum + (cap->cmdchar == 'o' ? 1 : 0))
       && open_line(cap->cmdchar == 'O' ? BACKWARD : FORWARD,
-                   has_format_option(FO_OPEN_COMS) ? OPENLINE_DO_COM : 0,
-                   0, NULL)) {
+                   has_format_option(FO_OPEN_COMS) ? OPENLINE_DO_COM : 0, 0, NULL)) {
     if (win_cursorline_standout(curwin)) {
       // force redraw of cursorline
       curwin->w_valid &= ~VALID_CROW;
@@ -5852,13 +5780,12 @@ static void nv_operator(cmdarg_T *cap)
 {
   int op_type = get_op_type(cap->cmdchar, cap->nchar);
 
-  if (bt_prompt(curbuf) && op_is_change(op_type)
-      && !prompt_curpos_editable()) {
+  if (bt_prompt(curbuf) && op_is_change(op_type) && !prompt_curpos_editable()) {
     clearopbeep(cap->oap);
     return;
   }
 
-  if (op_type == cap->oap->op_type) {       // double operator works on lines
+  if (op_type == cap->oap->op_type) {  // double operator works on lines
     nv_lineop(cap);
   } else if (!checkclearop(cap->oap)) {
     cap->oap->start = curwin->w_cursor;
@@ -5901,10 +5828,8 @@ static void nv_lineop(cmdarg_T *cap)
     clearopbeep(cap->oap);
   } else if ((cap->oap->op_type == OP_DELETE
               // only with linewise motions
-              && cap->oap->motion_force != 'v'
-              && cap->oap->motion_force != Ctrl_V)
-             || cap->oap->op_type == OP_LSHIFT
-             || cap->oap->op_type == OP_RSHIFT) {
+              && cap->oap->motion_force != 'v' && cap->oap->motion_force != Ctrl_V)
+             || cap->oap->op_type == OP_LSHIFT || cap->oap->op_type == OP_RSHIFT) {
     beginline(BL_SOL | BL_FIX);
   } else if (cap->oap->op_type != OP_YANK) {  // 'Y' does not move cursor
     beginline(BL_WHITE | BL_FIX);
@@ -5921,8 +5846,8 @@ static void nv_home(cmdarg_T *cap)
     cap->count0 = 1;
     nv_pipe(cap);
   }
-  ins_at_eol = false;       // Don't move cursor past eol (only necessary in a
-                            // one-character line).
+  ins_at_eol = false;  // Don't move cursor past eol (only necessary in a
+                       // one-character line).
 }
 
 /// "|" command.
@@ -6026,10 +5951,8 @@ static void adjust_cursor(oparg_T *oap)
   // - the column is > 0
   // - not in Visual mode or 'selection' is "o"
   // - 'virtualedit' is not "all" and not "onemore".
-  if (curwin->w_cursor.col > 0 && gchar_cursor() == NUL
-      && (!VIsual_active || *p_sel == 'o')
-      && !virtual_active(curwin)
-      && (get_ve_flags(curwin) & kOptVeFlagOnemore) == 0) {
+  if (curwin->w_cursor.col > 0 && gchar_cursor() == NUL && (!VIsual_active || *p_sel == 'o')
+      && !virtual_active(curwin) && (get_ve_flags(curwin) & kOptVeFlagOnemore) == 0) {
     curwin->w_cursor.col--;
     // prevent cursor from moving on the trail byte
     mb_adjust_cursor();
@@ -6047,15 +5970,15 @@ static void nv_beginline(cmdarg_T *cap)
   if ((fdo_flags & kOptFdoFlagHor) && KeyTyped && cap->oap->op_type == OP_NOP) {
     foldOpenCursor();
   }
-  ins_at_eol = false;       // Don't move cursor past eol (only necessary in a
-                            // one-character line).
+  ins_at_eol = false;  // Don't move cursor past eol (only necessary in a
+                       // one-character line).
 }
 
 /// In exclusive Visual mode, may include the last character.
 static void adjust_for_sel(cmdarg_T *cap)
 {
-  if (VIsual_active && cap->oap->inclusive && *p_sel == 'e'
-      && gchar_cursor() != NUL && lt(VIsual, curwin->w_cursor)) {
+  if (VIsual_active && cap->oap->inclusive && *p_sel == 'e' && gchar_cursor() != NUL
+      && lt(VIsual, curwin->w_cursor)) {
     inc_cursor();
     cap->oap->inclusive = false;
     VIsual_select_exclu_adj = true;
@@ -6069,8 +5992,7 @@ static void adjust_for_sel(cmdarg_T *cap)
 bool unadjust_for_sel(void)
 {
   if (*p_sel == 'e' && !equalpos(VIsual, curwin->w_cursor)) {
-    return unadjust_for_sel_inner(lt(VIsual, curwin->w_cursor)
-                                  ? &curwin->w_cursor : &VIsual);
+    return unadjust_for_sel_inner(lt(VIsual, curwin->w_cursor) ? &curwin->w_cursor : &VIsual);
   }
   return false;
 }
@@ -6102,17 +6024,17 @@ bool unadjust_for_sel_inner(pos_T *pp)
 }
 
 /// SELECT key in Normal or Visual mode: end of Select mode mapping.
-static void nv_select(cmdarg_T *cap)
-{
-  if (VIsual_active) {
-    VIsual_select = true;
-    VIsual_select_reg = 0;
-  } else if (VIsual_reselect) {
-    cap->nchar = 'v';               // fake "gv" command
-    cap->arg = true;
-    nv_g_cmd(cap);
-  }
-}
+// static void nv_select(cmdarg_T *cap)
+// {
+//   if (VIsual_active) {
+//     VIsual_select = true;
+//     VIsual_select_reg = 0;
+//   } else if (VIsual_reselect) {
+//     cap->nchar = 'v';  // fake "gv" command
+//     cap->arg = true;
+//     nv_g_cmd(cap);
+//   }
+// }
 
 /// "G", "gg", CTRL-END, CTRL-HOME.
 /// cap->arg is true for "G".
@@ -6146,14 +6068,14 @@ static void nv_normal(cmdarg_T *cap)
   if (cap->nchar == Ctrl_N || cap->nchar == Ctrl_G) {
     clearop(cap->oap);
     if (restart_edit != 0 && mode_displayed) {
-      clear_cmdline = true;                     // unshow mode later
+      clear_cmdline = true;  // unshow mode later
     }
     restart_edit = 0;
     if (cmdwin_type != 0) {
       cmdwin_result = Ctrl_C;
     }
     if (VIsual_active) {
-      end_visual_mode();                // stop Visual
+      end_visual_mode();  // stop Visual
       redraw_curbuf_later(UPD_INVERTED);
     }
   } else {
@@ -6165,16 +6087,15 @@ static void nv_normal(cmdarg_T *cap)
 /// Don't even beep if we are canceling a command.
 static void nv_esc(cmdarg_T *cap)
 {
-  bool no_reason = (cap->oap->op_type == OP_NOP
-                    && cap->opcount == 0
-                    && cap->count0 == 0
+  bool no_reason = (cap->oap->op_type == OP_NOP && cap->opcount == 0 && cap->count0 == 0
                     && cap->oap->regname == 0);
 
-  if (cap->arg) {               // true for CTRL-C
+  if (cap->arg) {  // true for CTRL-C
     if (restart_edit == 0 && cmdwin_type == 0 && !VIsual_active && no_reason) {
       if (anyBufIsChanged()) {
         msg(_("Type  :qa!  and press <Enter> to abandon all changes"
-              " and exit Nvim"), 0);
+              " and exit Nvim"),
+            0);
       } else {
         msg(_("Type  :qa  and press <Enter> to exit Nvim"), 0);
       }
@@ -6188,7 +6109,7 @@ static void nv_esc(cmdarg_T *cap)
 
     if (cmdwin_type != 0) {
       cmdwin_result = K_IGNORE;
-      got_int = false;          // don't stop executing autocommands et al.
+      got_int = false;  // don't stop executing autocommands et al.
       return;
     }
   } else if (cmdwin_type != 0 && ex_normal_busy && typebuf_was_empty) {
@@ -6200,8 +6121,8 @@ static void nv_esc(cmdarg_T *cap)
   }
 
   if (VIsual_active) {
-    end_visual_mode();          // stop Visual
-    check_cursor_col(curwin);         // make sure cursor is not beyond EOL
+    end_visual_mode();         // stop Visual
+    check_cursor_col(curwin);  // make sure cursor is not beyond EOL
     curwin->w_set_curswant = true;
     redraw_curbuf_later(UPD_INVERTED);
   } else if (no_reason) {
@@ -6246,20 +6167,19 @@ static void nv_edit(cmdarg_T *cap)
     clearop(cap->oap);
   } else if (!checkclearopq(cap->oap)) {
     switch (cap->cmdchar) {
-    case 'A':           // "A"ppend after the line
+    case 'A':  // "A"ppend after the line
       set_cursor_for_append_to_line();
       break;
 
-    case 'I':           // "I"nsert before the first non-blank
+    case 'I':  // "I"nsert before the first non-blank
       beginline(BL_WHITE);
       break;
 
-    case 'a':           // "a"ppend is like "i"nsert on the next character.
+    case 'a':  // "a"ppend is like "i"nsert on the next character.
       // increment coladd when in virtual space, increment the
       // column otherwise, also to append after an unprintable char
       if (virtual_active(curwin)
-          && (curwin->w_cursor.coladd > 0
-              || *get_cursor_pos_ptr() == NUL
+          && (curwin->w_cursor.coladd > 0 || *get_cursor_pos_ptr() == NUL
               || *get_cursor_pos_ptr() == TAB)) {
         curwin->w_cursor.coladd++;
       } else if (*get_cursor_pos_ptr() != NUL) {
@@ -6322,40 +6242,40 @@ static void nv_object(cmdarg_T *cap)
   bool include;
 
   if (cap->cmdchar == 'i') {
-    include = false;        // "ix" = inner object: exclude white space
+    include = false;  // "ix" = inner object: exclude white space
   } else {
-    include = true;         // "ax" = an object: include white space
+    include = true;  // "ax" = an object: include white space
   }
   // Make sure (), [], {} and <> are in 'matchpairs'
   char *mps_save = curbuf->b_p_mps;
   curbuf->b_p_mps = "(:),{:},[:],<:>";
 
   switch (cap->nchar) {
-  case 'w':       // "aw" = a word
+  case 'w':  // "aw" = a word
     flag = current_word(cap->oap, cap->count1, include, false);
     break;
-  case 'W':       // "aW" = a WORD
+  case 'W':  // "aW" = a WORD
     flag = current_word(cap->oap, cap->count1, include, true);
     break;
-  case 'b':       // "ab" = a braces block
+  case 'b':  // "ab" = a braces block
   case '(':
   case ')':
     flag = current_block(cap->oap, cap->count1, include, '(', ')');
     break;
-  case 'B':       // "aB" = a Brackets block
+  case 'B':  // "aB" = a Brackets block
   case '{':
   case '}':
     flag = current_block(cap->oap, cap->count1, include, '{', '}');
     break;
-  case '[':       // "a[" = a [] block
+  case '[':  // "a[" = a [] block
   case ']':
     flag = current_block(cap->oap, cap->count1, include, '[', ']');
     break;
-  case '<':       // "a<" = a <> block
+  case '<':  // "a<" = a <> block
   case '>':
     flag = current_block(cap->oap, cap->count1, include, '<', '>');
     break;
-  case 't':       // "at" = a tag block (xml and html)
+  case 't':  // "at" = a tag block (xml and html)
     // Do not adjust oap->end in do_pending_operator()
     // otherwise there are different results for 'dit'
     // (note leading whitespace in last line):
@@ -6365,17 +6285,16 @@ static void nv_object(cmdarg_T *cap)
     cap->retval |= CA_NO_ADJ_OP_END;
     flag = current_tagblock(cap->oap, cap->count1, include);
     break;
-  case 'p':       // "ap" = a paragraph
+  case 'p':  // "ap" = a paragraph
     flag = current_par(cap->oap, cap->count1, include, 'p');
     break;
-  case 's':       // "as" = a sentence
+  case 's':  // "as" = a sentence
     flag = current_sent(cap->oap, cap->count1, include);
     break;
-  case '"':       // "a"" = a double quoted string
-  case '\'':       // "a'" = a single quoted string
-  case '`':       // "a`" = a backtick quoted string
-    flag = current_quote(cap->oap, cap->count1, include,
-                         cap->nchar);
+  case '"':   // "a"" = a double quoted string
+  case '\'':  // "a'" = a single quoted string
+  case '`':   // "a`" = a backtick quoted string
+    flag = current_quote(cap->oap, cap->count1, include, cap->nchar);
     break;
   default:
     flag = false;
@@ -6464,8 +6383,7 @@ static void nv_join(cmdarg_T *cap)
 
   cap->count0 = MAX(cap->count0, 2);  // default for join is two lines!
 
-  if (curwin->w_cursor.lnum + cap->count0 - 1 >
-      curbuf->b_ml.ml_line_count) {
+  if (curwin->w_cursor.lnum + cap->count0 - 1 > curbuf->b_ml.ml_line_count) {
     // can't join when on the last line
     if (cap->count0 <= 2) {
       clearopbeep(cap->oap);
@@ -6474,8 +6392,7 @@ static void nv_join(cmdarg_T *cap)
     cap->count0 = curbuf->b_ml.ml_line_count - curwin->w_cursor.lnum + 1;
   }
 
-  prep_redo(cap->oap->regname, cap->count0,
-            NUL, cap->cmdchar, NUL, NUL, cap->nchar);
+  prep_redo(cap->oap->regname, cap->count0, NUL, cap->cmdchar, NUL, NUL, cap->nchar);
   do_join((size_t)cap->count0, cap->nchar == NUL, true, true, true);
 }
 
@@ -6522,13 +6439,13 @@ static void nv_put_opt(cmdarg_T *cap, bool fix_indent)
   }
 
   if (fix_indent) {
-    dir = (cap->cmdchar == ']' && cap->nchar == 'p')
-          ? FORWARD : BACKWARD;
+    dir = (cap->cmdchar == ']' && cap->nchar == 'p') ? FORWARD : BACKWARD;
     flags |= PUT_FIXINDENT;
   } else {
-    dir = (cap->cmdchar == 'P'
-           || ((cap->cmdchar == 'g' || cap->cmdchar == 'z')
-               && cap->nchar == 'P')) ? BACKWARD : FORWARD;
+    dir
+      = (cap->cmdchar == 'P' || ((cap->cmdchar == 'g' || cap->cmdchar == 'z') && cap->nchar == 'P'))
+        ? BACKWARD
+        : FORWARD;
   }
   prep_redo_cmd(cap);
   if (cap->cmdchar == 'g') {
@@ -6548,8 +6465,8 @@ static void nv_put_opt(cmdarg_T *cap, bool fix_indent)
     // '+' and '*' could be the same selection
     bool clipoverwrite = (regname == '+' || regname == '*')
                          && (cb_flags & (kOptCbFlagUnnamed | kOptCbFlagUnnamedplus));
-    if (regname == 0 || regname == '"' || clipoverwrite
-        || ascii_isdigit(regname) || regname == '-') {
+    if (regname == 0 || regname == '"' || clipoverwrite || ascii_isdigit(regname)
+        || regname == '-') {
       // The delete might overwrite the register we want to put, save it first
       savereg = copy_register(regname);
     }
@@ -6589,10 +6506,8 @@ static void nv_put_opt(cmdarg_T *cap, bool fix_indent)
       flags |= PUT_LINE_FORWARD;
     }
     dir = BACKWARD;
-    if ((VIsual_mode != 'V'
-         && curwin->w_cursor.col < curbuf->b_op_start.col)
-        || (VIsual_mode == 'V'
-            && curwin->w_cursor.lnum < curbuf->b_op_start.lnum)) {
+    if ((VIsual_mode != 'V' && curwin->w_cursor.col < curbuf->b_op_start.col)
+        || (VIsual_mode == 'V' && curwin->w_cursor.lnum < curbuf->b_op_start.lnum)) {
       // cursor is at the end of the line or end of file, put
       // forward.
       dir = FORWARD;
